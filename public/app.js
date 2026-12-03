@@ -666,7 +666,6 @@ async function loadData() {
 async function init() {
   const me = await api("/api/auth/me");
   if (!me.user) {
-    if(new URLSearchParams(location.search).get('account')==='owner')byId('loginForm').elements.login.value='owner';
     byId("loginScreen").classList.remove("hidden");
     byId("app").classList.add("hidden");
     return;
