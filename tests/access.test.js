@@ -66,3 +66,4 @@ test('December expense links resume after sign-in and return the correct private
     assert.equal(await report.text(),role === 'owner' ? '<h1>PERSONAL_DECEMBER_TEST</h1>' : '<h1>SHARED_DECEMBER_TEST</h1>');
   }
 });
+test('main address opens the current daily cabinet and keeps administrative access separate',async()=>{const owner=await login('owner');const landing=await fetch(base+'/',{headers:{Cookie:owner},redirect:'manual'});assert.equal(landing.headers.get('location'),'/cabinet#daily');const admin=await login('admin');const forbidden=await fetch(base+'/cabinet',{headers:{Cookie:admin}});assert.equal(forbidden.status,403);assert.match(forbidden.headers.get('content-type'),/text\/html/);assert.match(await forbidden.text(),/Войти как собственник/);assert.equal((await fetch(base+'/api/cabinet/daily?month=2026-12',{headers:{Cookie:admin}})).status,403);});

@@ -2,7 +2,7 @@
 // This deliberately remains a limited cohort view, not a company debt ledger.
 const SOURCE='1K6kSsEHBbDT_uIomyoeR1HuDsmUrWj9tiV03owSA524';
 const CONFIG=[
- {id:681627499,title:'УЦ 48 (декабрь 26)',cost:17,paid:18,notes:[5,15,19,22],header:4},
+ {id:681627499,title:'УЦ 48 (декабрь 26)',cost:16,paid:17,notes:[5,14,18,21],header:4},
  {id:522331846,title:' Тренерский курс ( онлайн ноябрь 26)',cost:19,paid:20,notes:[21,22],header:3},
  {id:387647696,title:'УЦ 47 (сентябрь 26)',cost:17,paid:18,notes:[5,15,19,22],header:4},
  {id:938698366,title:'УЦ 46(июль 26)',cost:18,paid:19,notes:[6,16,20,23],header:4},
@@ -54,6 +54,6 @@ function transform(book,checkedAt){
   if(cfg.id===387647696&&/Q155\+Q59/.test(at('Q179')))issues.push('УЦ47: Q179 ссылается на Q155. Проверка подытога требует исправления владельцем источника.');
  }
  duplicateGroups=[...identities.values()].filter(n=>n>1).length;if(duplicateGroups)issues.push(`Межлистовые/внутрилистовые совпадения идентификаторов: ${duplicateGroups} групп. Общий остаток компании не суммируется.`);
- return {asOfExport:checkedAt.slice(0,10),checkedAt,lastExplicitUpdate:cohorts.map(c=>c.updatedAt).filter(Boolean).sort().at(-1)||null,sourceUrl:'https://docs.google.com/spreadsheets/d/'+SOURCE+'/edit',scope:'Ограниченная выборка новых покупок: 6 проверенных листов. Переносы, возвраты, неопределённые строки и строки с финансовыми примечаниями исключены. Общий итог компании не определён.',fullReceivables:null,overdue:null,cohorts,expected,issues,notes:['Оплачено — накопительно, без дат платежей: поступления ноября по этому полю не определяются.','Даты занятий не являются сроками взносов. Остаток не считается просрочкой.','Время успешного чтения сервера не означает, что сотрудники обновили исходные значения.','Ожидаемые платежи извлечены из явных заметок; договоры и банк не сверены. Это не утверждённый платёжный календарь.']};
+ return {asOfExport:checkedAt.slice(0,10),checkedAt,lastExplicitUpdate:cohorts.map(c=>c.updatedAt).filter(Boolean).sort().at(-1)||null,sourceUrl:'https://docs.google.com/spreadsheets/d/'+SOURCE+'/edit',scope:'Ограниченная выборка новых покупок: 6 проверенных листов. Переносы, возвраты, неопределённые строки и строки с финансовыми примечаниями исключены. Общий итог компании не определён.',fullReceivables:null,overdue:null,cohorts,expected,issues,notes:['Оплачено — накопительно, без дат платежей: поступления по отдельным датам по этому полю не определяются.','Даты занятий не являются сроками взносов. Остаток не считается просрочкой.','Время успешного чтения сервера не означает, что сотрудники обновили исходные значения.','Ожидаемые платежи извлечены из явных заметок; договоры и банк не сверены. Это не утверждённый платёжный календарь.']};
 }
 module.exports={transform,CONFIG,SOURCE};

@@ -48,14 +48,20 @@ function readDailyReport(db,month,source,privateDir){
   if(report&&!report.bankScope)report={...report,bankScope:bank,sourceCoverage:[{bank,throughDate:report.throughDate,asOf:report.asOf||snapshot.updatedAt,complete:report.complete}]};
   if(report?.missingDays?.length)sourceWarning='В источниках есть пропуски дней: общий итог включает только совместно подтверждённые дни, это не полный итог периода.';
   if(!sourceWarning&&report?.sourceCoverage?.some(r=>r.throughDate!==report.throughDate))sourceWarning='Общий итог ограничен общей датой банков. Более свежие данные доступны в отдельных источниках.';
-  const evidence=month==='2026-11'&&supplement?{updatedAt:supplement.updatedAt,receivables:supplement.receivables,onec:supplement.onec,status:supplement.status}:null;
-  if(evidence){
-    let live=null;try{live=readLiveReceivables(privateDir);}catch{live={sync:{state:'error',errorCode:'LIVE_SNAPSHOT_INVALID'}};}
-    if(live){if(live.receivables)evidence.receivables=live.receivables;evidence.receivablesSync=live.sync;
-      const stale=!live.sync.lastSuccessAt||Date.now()-Date.parse(live.sync.lastSuccessAt)>15*60*1000;
-      evidence.status={...evidence.status,receivables:live.sync.state==='ok'&&!stale?'Серверное чтение каждые5минут; последняя проверка '+live.sync.lastSuccessAt:'Ошибка или задержка серверного чтения; сохранён последний корректный снимок',onec:'Автоподключение заблокировано: HTTP401; вScloud ограниченные права, требуется публикацияOData провайдером. Последняя выгрузка1С сохранена'};
-    }
+  let evidence=month==='2026-11'&&supplement?{updatedAt:supplement.updatedAt,receivables:supplement.receivables,onec:supplement.onec,status:supplement.status}:null;
+  let live=null;try{live=readLiveReceivables(privateDir);}catch{live={sync:{state:'error',errorCode:'LIVE_SNAPSHOT_INVALID'}};}
+  if(live){
+    evidence=evidence||{updatedAt:live.sync.checkedAt||null,receivables:null,onec:null,status:{}};
+    if(live.receivables)evidence.receivables=live.receivables;
+    evidence.receivablesSync=live.sync;evidence.receivablesPeriod='current_stock';
+    const stale=!live.sync.lastSuccessAt||Date.now()-Date.parse(live.sync.lastSuccessAt)>15*60*1000;
+    evidence.status={...evidence.status,
+      tbank:tbank?'Автоматический банковский снимок по '+tbank.throughDate:'За выбранный месяц снимка Т-Банка нет',
+      vtb:vtb?'Ручная проверенная выписка по '+vtb.throughDate:'За выбранный месяц снимка ВТБ нет',
+      receivables:live.sync.state==='ok'&&!stale?'Серверное чтение каждые 5 минут; последняя проверка '+live.sync.lastSuccessAt:'Ошибка или задержка серверного чтения; сохранён последний корректный снимок',
+      onec:'Серверный вход не подтверждён: HTTP 401. Нужна сквозная авторизация учётной записи облака и пользователя базы.'};
   }
+
   return {...(report||{month,source:'bank',rows:[],totals:null,complete:false,scope:'За выбранный месяц банковского снимка нет'}),updatedAt:snapshot.updatedAt,availableMonths,fullCompanyCoverage:false,budget,budgetWarning,sourceWarning,evidence};
 }
 module.exports={manualReport,validateMonth,readDailyReport};

@@ -261,9 +261,9 @@ function setView(viewId) {
 function availableViews() {
   if (state.user.role === "admin") {
     return [
-      ["dashboardView", "Дашборд"],
-      ["accountingView", "Ввод и планы"],
       ["usersView", "Пользователи"],
+      ["dashboardView", "Архив ручных отчётов"],
+      ["accountingView", "Ручной ввод и планы"],
     ];
   }
   if (state.user.role === "accountant") {
@@ -276,6 +276,8 @@ function availableViews() {
 }
 
 function renderShell() {
+  if (byId('adminModeNotice')) byId('adminModeNotice').hidden=state.user.role!=='admin';
+  if (state.user.role==='admin') byId('pageTitle').textContent='Администрирование финансового кабинета';
   const currentView = document.querySelector(".view.active")?.id;
   const views = availableViews();
   byId("roleLabel").textContent = roleLabels[state.user.role];
@@ -664,6 +666,7 @@ async function loadData() {
 async function init() {
   const me = await api("/api/auth/me");
   if (!me.user) {
+    if(new URLSearchParams(location.search).get('account')==='owner')byId('loginForm').elements.login.value='owner';
     byId("loginScreen").classList.remove("hidden");
     byId("app").classList.add("hidden");
     return;
@@ -674,7 +677,7 @@ async function init() {
     return;
   }
   if (['owner', 'accountant', 'viewer'].includes(me.user.role) && new URLSearchParams(location.search).get('legacy') !== '1') {
-    window.location.replace('/cabinet' + (window.location.hash === '#daily' ? '#daily' : ''));
+    window.location.replace('/cabinet' + (['#overview','#pnl','#cash','#daily','#budget'].includes(window.location.hash)?window.location.hash:'#daily'));
     return;
   }
   byId("loginScreen").classList.add("hidden");

@@ -14,7 +14,7 @@
           <div class="brand-mark">BI</div>
           <div>
             <h1>Финансовый отчет</h1>
-            <p>Вход для собственника, бухгалтера и администратора.</p>
+            <p>Новый финансовый кабинет — вход собственника owner. Учётная запись admin предназначена для управления пользователями.</p>
           </div>
         </div>
         <label>
@@ -50,6 +50,12 @@
       </aside>
 
       <main class="workspace">
+        <section id="adminModeNotice" class="panel" hidden>
+          <h2>Открыт режим администратора</h2>
+          <p>Новые финансовые разделы находятся на этом же сайте. Для отчётов используй учётную запись собственника <strong>owner</strong>. Здесь доступны пользователи и архив ручных отчётов.</p>
+          <button type="button" class="primary-action" data-owner-sign-in>Войти как собственник</button>
+          <p id="roleSwitchError" role="status"></p>
+        </section>
         <header class="topbar">
           <div>
             <p class="eyebrow">Академия менеджмента</p>
@@ -386,5 +392,6 @@
     </div>
 
     <script src="/app.js?v=20260701-6"></script>
-  </body>
+  <script src="/entry-access.js?v=20261203"></script>
+</body>
 </html>

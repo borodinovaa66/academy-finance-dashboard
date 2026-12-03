@@ -319,6 +319,11 @@ const server = http.createServer(async (req, res) => {
         res.end();
         return;
       }
+      if (user.role === 'admin') {
+        res.writeHead(403, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'});
+        res.end(fs.readFileSync(path.join(__dirname,'public','access-mode.html'),'utf8'));
+        return;
+      }
       requireRole(user, ['owner', 'accountant', 'viewer']);
       const file = expenses
         ? (user.role === 'owner' ? 'expenses-2026-12-owner.html' : 'expenses-2026-12-shared.html')
@@ -328,7 +333,7 @@ const server = http.createServer(async (req, res) => {
         'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"});
       res.end(expenses ? content : injectBudgetAssets(content));
     } else if (url.pathname === '/' && !url.searchParams.has('legacy') && ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role)) {
-      const destination = url.searchParams.get('view') === 'expenses-2026-12' ? DECEMBER_EXPENSES : '/cabinet';
+      const destination = url.searchParams.get('view') === 'expenses-2026-12' ? DECEMBER_EXPENSES : '/cabinet#daily';
       res.writeHead(302, {Location:destination, 'Cache-Control':'no-store'});res.end();
     } else if (url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url);
