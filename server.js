@@ -4,6 +4,7 @@ const path = require("node:path");
 const { readDailyReport } = require('./src/daily');
 const { readBudget, injectBudgetAssets } = require('./src/budget');
 const { injectFinanceNavigation } = require('./src/navigation');
+const { monthlyReport } = require('./src/monthly');
 const {
   SESSION_TTL_MS,
   clearSessionCookie,
@@ -197,9 +198,14 @@ async function handleApi(req, res, url) {
 
   const user = requireAuth(req);
 
+  if(req.method==='GET'&&url.pathname==='/api/cabinet/monthly'){
+    requireRole(user,['owner','accountant','viewer']);
+    return sendJson(res,200,monthlyReport(db,PRIVATE_DIR,url.searchParams.get('month')||reportMonth()),{'Cache-Control':'no-store, private'});
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/cabinet/budget') {
     requireRole(user, ['owner', 'accountant', 'viewer']);
-    const month = url.searchParams.get('month') || '2026-11';
+    const month = url.searchParams.get('month') || new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(new Date());
     return sendJson(res, 200, {budget: readBudget(PRIVATE_DIR, month, user.role)}, {'Cache-Control':'no-store, private'});
   }
 
@@ -314,11 +320,12 @@ function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   try {
-    const expenses = url.pathname === DECEMBER_EXPENSES;
+    const expenseRoute=/^\/cabinet\/expenses\/(20\d{2}-(?:0[1-9]|1[0-2]))$/.exec(url.pathname);
+    const expenses = !!expenseRoute;
     if ((url.pathname === '/cabinet' || expenses) && req.method === 'GET') {
       const user = getCurrentUser(req);
       if (!user) {
-        res.writeHead(302, {Location: expenses ? '/?view=expenses-2026-12' : '/', 'Cache-Control':'no-store'});
+        res.writeHead(302, {Location: expenses ? '/?month='+expenseRoute[1]+'&view=expenses' : '/', 'Cache-Control':'no-store'});
         res.end();
         return;
       }
@@ -328,6 +335,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       requireRole(user, ['owner', 'accountant', 'viewer']);
+      if(expenses){res.writeHead(302,{Location:'/cabinet?month='+expenseRoute[1]+'#expenses','Cache-Control':'no-store'});res.end();return;}
       const file = expenses
         ? (user.role === 'owner' ? 'expenses-2026-12-owner.html' : 'expenses-2026-12-shared.html')
         : 'cabinet.html';
@@ -335,8 +343,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','X-Frame-Options':'SAMEORIGIN','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin',
         'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"});
       res.end(injectFinanceNavigation(expenses ? content : injectBudgetAssets(content)));
-    } else if (url.pathname === '/' && !url.searchParams.has('legacy') && ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role)) {
-      const destination = url.searchParams.get('view') === 'expenses-2026-12' ? DECEMBER_EXPENSES : '/cabinet#daily';
+    } else if (url.pathname === '/' && ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role) && !(url.searchParams.get('edit')==='1'&&getCurrentUser(req)?.role==='accountant')) {
+      const month=url.searchParams.get('month'),period=/^20\d{2}-(0[1-9]|1[0-2])$/.test(month||'')?'?month='+month:'';
+      const view=url.searchParams.get('view');
+      const destination = view==='expenses-2026-12' ? '/cabinet?month=2026-12#expenses' : view==='expenses'?'/cabinet'+period+'#expenses':'/cabinet'+period+'#daily';
       res.writeHead(302, {Location:destination, 'Cache-Control':'no-store'});res.end();
     } else if (url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url);

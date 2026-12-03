@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {generationFile,syncStatus,syncNote}=require('./budget-generation');
+const {readMonthlyFile}=require('./monthly-data');
 
 function validateBudgetSnapshot(data) {
   if (data?.schemaVersion !== 1 || !data.months || typeof data.months !== 'object') throw new Error('Invalid budget schema');
@@ -19,7 +20,7 @@ function validateBudgetSnapshot(data) {
       if (node.source?.url) {
         let url;
         try { url = new URL(node.source.url); } catch { throw new Error('Invalid budget source URL'); }
-        if (url.protocol !== 'https:' || !['docs.google.com', 'drive.google.com'].includes(url.hostname)) throw new Error('Unsafe budget source');
+        if (url.protocol !== 'https:' || !['docs.google.com', 'drive.google.com','bi.mednikova.com'].includes(url.hostname)) throw new Error('Unsafe budget source');
       }
       const amount = Math.round(node.amount * 100);
       if (node.children) {
@@ -38,8 +39,9 @@ function readBudget(privateDir, month, role) {
   if (!['owner', 'accountant', 'viewer'].includes(role)) throw Object.assign(new Error('Недостаточно прав'), {statusCode: 403});
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw Object.assign(new Error('Некорректный месяц'), {statusCode: 400});
   const file = generationFile(privateDir, 'budget-explorer.json');
-  if (!fs.existsSync(file)) return null;
-  const report = validateBudgetSnapshot(JSON.parse(fs.readFileSync(file, 'utf8'))).months[month];
+  const monthly=validateBudgetSnapshot(readMonthlyFile(privateDir,'monthly-budgets.json'));
+  const legacy=!monthly.months[month]&&fs.existsSync(file)?validateBudgetSnapshot(JSON.parse(fs.readFileSync(file,'utf8'))):{months:{}};
+  const report = monthly.months[month]||legacy.months[month];
   if (!report) return null;
   function visible(node) {
     if (role !== 'owner' && node.personalDetail) {
@@ -48,7 +50,7 @@ function readBudget(privateDir, month, role) {
     }
     return {...node, ...(node.children ? {children: node.children.map(visible)} : {})};
   }
-  return {...report, notes:report.notes?.map(note=>note.startsWith('Сайт автоматически читает источники')?syncNote:note),month, income: visible(report.income), expense: visible(report.expense), personalDetailVisible: role === 'owner',sync:syncStatus(privateDir)};
+  return {...report, notes:report.notes?.map(note=>note.startsWith('Сайт автоматически читает источники')?syncNote:note),month, income: visible(report.income), expense: visible(report.expense), personalDetailVisible: role === 'owner',sync:monthly.months[month]?{state:'snapshot',checkedAt:report.capturedAt||report.asOf,sourceUrl:report.sourceUrl}:syncStatus(privateDir)};
 }
 
 function injectBudgetAssets(html) {

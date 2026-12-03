@@ -678,8 +678,9 @@ async function init() {
     document.title = 'Ежедневный план-факт · Финансовый кабинет';
     byId('pageTitle').textContent = 'Ежедневный план-факт';
   }
-  if (new URLSearchParams(location.search).get('view') === 'expenses-2026-12') {
-    window.location.replace('/cabinet/expenses/2026-12' + window.location.hash);
+  if (['expenses-2026-12','expenses'].includes(new URLSearchParams(location.search).get('view'))) {
+    const params=new URLSearchParams(location.search),month=params.get('month')||'2026-12';
+    window.location.replace('/cabinet?month='+encodeURIComponent(month)+'#expenses');
     return;
   }
   if (['owner', 'accountant', 'viewer'].includes(me.user.role) && new URLSearchParams(location.search).get('legacy') !== '1') {

@@ -2,6 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {readCashPlan}=require('./cash-plan');
 const {readSupplement,combineBankReports,readLiveReceivables}=require('./daily-sources');
+const {planFact}=require('./plan-fact');
 const fields=['externalIncome','interest','externalExpense','refunds'];
 const cents=v=>Math.round(Number(v||0)*100);
 const rub=v=>v/100;
@@ -34,7 +35,8 @@ function readDailyReport(db,month,source,privateDir){
   if(source==='accountant'){
     const entries=db.prepare('SELECT report_date,client_income,deposit_income,expense,client_refunds,cash_balance,status,comment FROM daily_entries WHERE substr(report_date,1,7)=? ORDER BY report_date').all(month);
     const latest=db.prepare("SELECT MAX(report_date) date FROM daily_entries WHERE status='confirmed' AND comment NOT LIKE '%Стартовые данные из примера%'").get();
-    return {...manualReport(entries,month,new Date().toISOString().slice(0,10)),latestAvailableDate:latest?.date||null,budget,budgetWarning};
+    const result={...manualReport(entries,month,new Date().toISOString().slice(0,10)),latestAvailableDate:latest?.date||null,budget,budgetWarning};
+    return {...result,planFact:planFact(result,budget)};
   }
   if(!['bank','tbank','vtb'].includes(source))throw Object.assign(new Error('Неизвестный источник'),{statusCode:400});
   let supplement=null,sourceWarning=null;
@@ -62,6 +64,7 @@ function readDailyReport(db,month,source,privateDir){
       onec:'Серверный вход не подтверждён: HTTP 401. Нужна сквозная авторизация учётной записи облака и пользователя базы.'};
   }
 
-  return {...(report||{month,source:'bank',rows:[],totals:null,complete:false,scope:'За выбранный месяц банковского снимка нет'}),updatedAt:snapshot.updatedAt,availableMonths,fullCompanyCoverage:false,budget,budgetWarning,sourceWarning,evidence};
+  const result={...(report||{source:'bank',rows:[],totals:null,complete:false,scope:'За выбранный месяц банковского снимка нет'}),month,updatedAt:snapshot.updatedAt,availableMonths,fullCompanyCoverage:false,budget,budgetWarning,sourceWarning,evidence};
+  return {...result,planFact:planFact(result,budget)};
 }
 module.exports={manualReport,validateMonth,readDailyReport};

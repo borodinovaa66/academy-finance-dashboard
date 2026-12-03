@@ -10,11 +10,11 @@ test('old snapshot date is scoped to the historical reports, not the platform ti
  assert.equal(injectFinanceNavigation(html),html);
 });
 
-for(const hash of ['', '#overview','#pnl','#cash','#daily','#budget'])test('navigation opens the addressed report '+(hash||'(default daily)'),()=>{
+for(const hash of ['', '#overview','#pnl','#cash','#daily','#budget','#expenses'])test('navigation opens the addressed report '+(hash||'(default daily)'),()=>{
  const source=fs.readFileSync(path.join(__dirname,'../public/finance-navigation.js'),'utf8');
  let opened=null;
  const expected=(hash||'#daily').slice(1);
  const buttons=Object.fromEntries(['overview','pnl','cash','daily','budget'].map(name=>['fc-tab-'+name,{getAttribute:()=> 'false',click:()=>{opened=name;}}]));
- const context={document:{getElementById:id=>id==='finance-navigation'?{querySelectorAll:()=>[]}:buttons[id],querySelector:()=>null},location:{pathname:'/cabinet',hash},history:{replaceState:(_a,_b,next)=>{context.location.hash=next;}},window:{addEventListener:()=>{}}};
+ const context={URLSearchParams,URL,CustomEvent:class{constructor(name,options){this.type=name;this.detail=options.detail;}},document:{getElementById:id=>id==='finance-navigation'?{querySelectorAll:()=>[]}:buttons[id],querySelector:()=>null},location:{pathname:'/cabinet',hash,search:'?month=2026-01',origin:'https://test.invalid'},history:{replaceState:(_a,_b,next)=>{const u=new URL(next,'https://test.invalid');context.location.hash=u.hash;context.location.search=u.search;}},window:{addEventListener:()=>{},dispatchEvent:()=>{},financeBudget:{show:s=>{opened=s;}}}};
  vm.runInNewContext(source,context);assert.equal(opened,expected);
 });

@@ -49,7 +49,7 @@ test('December expense links resume after sign-in and return the correct private
   const route = '/cabinet/expenses/2026-12';
   const anonymous = await fetch(base + route, {redirect:'manual'});
   assert.equal(anonymous.status, 302);
-  assert.equal(anonymous.headers.get('location'), '/?view=expenses-2026-12');
+  assert.equal(anonymous.headers.get('location'), '/?month=2026-12&view=expenses');
   const admin = await login('admin');
   assert.equal((await fetch(base + route, {headers:{Cookie:admin}})).status, 403);
   const viewer = await fetch(base + '/api/users', {method:'POST',
@@ -59,12 +59,12 @@ test('December expense links resume after sign-in and return the correct private
   for (const role of ['owner','viewer','accountant']) {
     const headers = {Cookie:await login(role)};
     const landing = await fetch(base + '/?view=expenses-2026-12', {headers,redirect:'manual'});
-    assert.equal(landing.headers.get('location'),route);
+    assert.equal(landing.headers.get('location'),'/cabinet?month=2026-12#expenses');
     const report = await fetch(base + route, {headers});
     assert.equal(report.status,200);
     assert.match(report.headers.get('cache-control'),/no-store/);
     const html=await report.text();
-    assert.ok(html.includes(role === 'owner' ? '<h1>PERSONAL_DECEMBER_TEST</h1>' : '<h1>SHARED_DECEMBER_TEST</h1>'));
+    assert.match(html,/PROTECTED_FINANCIAL_SENTINEL/);
     if(role!=='owner')assert.doesNotMatch(html,/PERSONAL_DECEMBER_TEST/);
   }
 });
@@ -76,8 +76,20 @@ test('finance users can move between the original plan-fact and every cabinet re
   const response=await fetch(base+route,{headers});assert.equal(response.status,200);
   const html=await response.text();
   assert.match(html,/id="finance-navigation"/);
-  for(const href of ['/cabinet#daily','/?legacy=1','/cabinet#overview','/cabinet#pnl','/cabinet#cash','/cabinet#budget','/cabinet/expenses/2026-12'])assert.ok(html.includes('href="'+href+'"'),route+' missing '+href);
+  for(const href of ['/cabinet#daily','/cabinet#overview','/cabinet#pnl','/cabinet#cash','/cabinet#budget','/cabinet#expenses'])assert.ok(html.includes('href="'+href+'"'),route+' missing '+href);
+  assert.doesNotMatch(html,/План-факт со стрелками<\/a>/);
  }
  const anonymous=await fetch(base+'/?legacy=1');assert.doesNotMatch(await anonymous.text(),/id="finance-navigation"/);
  const admin=await fetch(base+'/?legacy=1',{headers:{Cookie:await login('admin')}});assert.doesNotMatch(await admin.text(),/id="finance-navigation"/);
+});
+
+test('old daily and dated expense links open the unified report with their month',async()=>{
+ const headers={Cookie:await login('owner')};
+ for(const [route,target]of [['/?legacy=1&month=2026-01','/cabinet?month=2026-01#daily'],['/cabinet/expenses/2026-08','/cabinet?month=2026-08#expenses']]){
+  const r=await fetch(base+route,{headers,redirect:'manual'});assert.equal(r.status,302);assert.equal(r.headers.get('location'),target);
+ }
+ const noLogin=await fetch(base+'/cabinet/expenses/2026-08',{redirect:'manual'});assert.equal(noLogin.headers.get('location'),'/?month=2026-08&view=expenses');
+ assert.equal((await fetch(base+'/api/cabinet/monthly?month=2026-01')).status,401);
+ assert.equal((await fetch(base+'/api/cabinet/monthly?month=2026-01',{headers:{Cookie:await login('admin')}})).status,403);
+ assert.equal((await fetch(base+'/api/cabinet/monthly?month=bad',{headers})).status,400);
 });

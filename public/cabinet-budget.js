@@ -37,14 +37,20 @@
     </div>`;
   q('main').append(section);
   const bq = s => section.querySelector(s);
-  function show() {
+  function show(screen='budget') {
+    if(typeof screen!=='string')screen='budget';
     for (const child of q('main').children) if (child.tagName === 'SECTION') child.hidden = child !== section;
     for (const b of root.querySelectorAll('.fc-tab')) b.setAttribute('aria-selected', String(b === tab));
     for (const selector of ['.fc-meta','.fc-demo']) if (q(selector)) q(selector).hidden = true;
     section.hidden = false;
-    if (location.hash !== '#budget') history.replaceState(null, '', '#budget');
-    if (!report) load();
+    const month=window.financePeriod?.getMonth()||new URLSearchParams(location.search).get('month')||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(new Date());
+    bq('#budget-month').value=month;
+    q('#fc-budget h2').textContent=screen==='expenses'?'Расходы':'Бюджет';
+    if(screen==='expenses'){mode='expense';selected='expense';}
+    if (location.hash !== '#'+screen) history.replaceState(null, '', '#'+screen);
+    if (!report||report.month!==month) load();else render();
   }
+  window.financeBudget={show};
   tab.addEventListener('click', show);
   // The existing cabinet owns its four screens. Do not alter its state or renderer.
   root.addEventListener('click', event => {
@@ -55,7 +61,7 @@
     }
   }, true);
   window.addEventListener('hashchange', () => {
-    if (location.hash === '#budget') show();
+    if (['#budget','#expenses'].includes(location.hash)) show(location.hash.slice(1));
     else if (!section.hidden) { const button = document.getElementById('fc-tab-' + location.hash.slice(1)); if (button && button !== tab) button.click(); }
   });
   function filtered(node) {
@@ -71,7 +77,7 @@
   }
   function sourceLink(source) {
     if (!source?.url) return '';
-    try { const url = new URL(source.url); if (url.protocol !== 'https:' || !['docs.google.com','drive.google.com'].includes(url.hostname)) return ''; } catch { return ''; }
+    try { const url = new URL(source.url); if (url.protocol !== 'https:' || !['docs.google.com','drive.google.com','bi.mednikova.com'].includes(url.hostname)) return ''; } catch { return ''; }
     return `<a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.label || 'Исходная строка')} ↗</a>`;
   }
   const badge = node => node.status && labels[node.status] ? `<span class="be-badge be-${esc(node.status)}">${esc(labels[node.status])}</span>` : '';
@@ -100,6 +106,11 @@
     bq('#budget-prior-amount').textContent = money(report.priorPeriodReserve);
     bq('#budget-kpis').innerHTML = `<button type="button" class="be-kpi" data-budget-mode="income"><span>План поступлений</span><strong>${money(income.amount)}</strong><small>Включая сбор дебиторки ${money(debt)}</small></button><button type="button" class="be-kpi" data-budget-mode="expense"><span>${withPrior ? 'Проект с резервами' : 'Сценарий без прошлых периодов'}</span><strong>${money(expense.amount)}</strong><small>${withPrior ? 'Переходящие '+money(report.priorPeriodReserve)+' уже внутри' : 'Обязательства не отменены'}</small></button><button type="button" class="be-kpi be-kpi-muted" data-budget-select="pay-pending"><span>Условные вознаграждения</span><strong>${money(withPrior ? report.namedConditionalCompensation : report.namedConditionalCompensation-report.priorPeriodReserve)}</strong><small>Лимиты, не подтверждённый долг</small></button>`;
     bq('#budget-scenario-note').textContent = withPrior ? 'Общий проект включает условные суммы и прошлые периоды. Это не календарь оплат и не расчёт прибыли.' : 'Справочный сценарий: исключены '+money(report.priorPeriodReserve)+' прошлых периодов. Это не утверждённая экономия и не отмена обязательств; текущие резервы остаются.';
+    bq('.be-scenario').hidden=report.sourceKind==='bi_export';
+    if(report.sourceKind==='bi_export'){
+      bq('#budget-kpis').innerHTML=`<button type="button" class="be-kpi" data-budget-mode="income"><span>План поступлений</span><strong>${money(income.amount)}</strong></button><button type="button" class="be-kpi" data-budget-mode="expense"><span>План затрат</span><strong>${money(expense.amount)}</strong></button><article class="be-kpi"><span>План денежного потока</span><strong>${income.amount===null?'Не определено':money(Math.round((income.amount-expense.amount)*100)/100)}</strong></article>`;
+      bq('#budget-scenario-note').textContent='План из бюджетных форм BI за выбранный месяц. Факт банковских списаний показан в ежедневном отчёте; он не заменяет начисленные расходы по статьям.';
+    }
     section.querySelectorAll('[data-budget-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.budgetMode === mode)));
     bq('#budget-crumbs').innerHTML = path.map((n,i) => `<button type="button" data-budget-node="${esc(n.id)}" ${i===path.length-1?'aria-current="page"':''}>${esc(n.name)}</button>`).join('<span aria-hidden="true">›</span>');
     bq('#budget-level-label').textContent = mode === 'expense' ? 'СОСТАВ РАСХОДНОГО ПРОЕКТА' : 'СТРУКТУРА ПЛАНА ПОСТУПЛЕНИЙ';
@@ -115,7 +126,7 @@
     const sync=report.sync||{},date=value=>value?new Date(value).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК':'ещё нет';
     const stale=!sync.lastSuccessAt||sync.stale===true;
     const errors={GOOGLE_ACCESS_DENIED:'нужно восстановить доступ учётной записи синхронизации',SOURCE_EDIT_IN_PROGRESS:'таблица менялась во время чтения',SHEET_ERROR:'в исходной таблице есть ошибка формулы',SOURCE_TOTAL_MISMATCH:'не сходятся итоги исходного бюджета',BLOCK_TOTAL_MISMATCH:'не сходятся суммы блоков',SOURCE_SCHEMA_CHANGED:'изменена структура исходной таблицы'};
-    bq('#budget-sync-status').textContent=sync.state==='not_configured'?'Показана сохранённая версия; серверная синхронизация ещё не подключена.':sync.state==='error'||stale?`Показана последняя проверенная версия. ${errors[sync.errorCode]||'Обновление источника временно не подтверждено'}. Успешная проверка: ${date(sync.lastSuccessAt)}.`:`Синхронизация Google: ежедневно в 09:00 и 16:00 МСК · проверено ${date(sync.lastSuccessAt)} · следующая проверка ${date(sync.nextCheckAt)}.`;
+    bq('#budget-sync-status').textContent=sync.state==='snapshot'?`Проверенная выгрузка BI от ${report.asOf.split('-').reverse().join('.')}. Изменения в BI появятся после обновления выгрузки.`:sync.state==='not_configured'?'Показана сохранённая версия; серверная синхронизация ещё не подключена.':sync.state==='error'||stale?`Показана последняя проверенная версия. ${errors[sync.errorCode]||'Обновление источника временно не подтверждено'}. Успешная проверка: ${date(sync.lastSuccessAt)}.`:`Синхронизация Google: ежедневно в 09:00 и 16:00 МСК · проверено ${date(sync.lastSuccessAt)} · следующая проверка ${date(sync.nextCheckAt)}.`;
     bq('#budget-version-note').textContent = `Версия источников на ${report.asOf.split('-').reverse().join('.')}. Опубликована ${date(sync.publishedAt)}. ${report.personalDetailVisible?'Персональные строки доступны в твоей роли собственника.':'Доступны агрегаты; персональные зарплаты скрыты.'}`;
     bq('#budget-sources').innerHTML = (report.sources || []).map(sourceLink).join('');
   }
@@ -131,7 +142,7 @@
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('circle[data-budget-node]')) { event.preventDefault(); event.target.dispatchEvent(new MouseEvent('click',{bubbles:true})); }
   });
   bq('#budget-include-prior').addEventListener('change', render);
-  bq('#budget-month').addEventListener('change', () => load());
+  bq('#budget-month').addEventListener('change', () => {if(window.financePeriod)window.financePeriod.setMonth(bq('#budget-month').value);else load();});
   async function load(preserve=false) {
     const id = ++generation;
     if(!preserve){report = null; bq('#budget-content').hidden = true; bq('#budget-status').textContent = 'Получение бюджета…';}
@@ -147,5 +158,6 @@
   }
   setInterval(()=>{if(!section.hidden&&!document.hidden)load(true);},60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!section.hidden)load(true);});
-  if (location.hash === '#budget') show();
+  window.addEventListener('finance:month-change',event=>{bq('#budget-month').value=event.detail.month;if(!section.hidden)load();});
+  if (['#budget','#expenses'].includes(location.hash)) show(location.hash.slice(1));
 })();

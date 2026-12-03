@@ -9,3 +9,15 @@
 #manual-report-source a{color:#315a7d}
 @media(max-width:600px){#finance-navigation{gap:3px;padding:6px;border-radius:8px}#finance-navigation a{padding:8px;font-size:12px;min-height:44px}}
 @media print{#finance-navigation{position:static;box-shadow:none}}
+#finance-navigation .finance-period{display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:10px;color:#596574;margin-right:8px;min-width:165px}
+#finance-navigation select{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:36px;border:1px solid #dce4ec;border-radius:6px;padding:6px;background:#fff;color:#203445}
+#finance-cabinet-v2 .be-month,#finance-cabinet-v2 .dc-controls label:has(#daily-month){display:none}
+#finance-cabinet-v2 .dc-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 24px}
+#finance-cabinet-v2 .dc-plan-card{background:#fff;border:1px solid #e1e7ed;border-radius:10px;padding:18px;min-width:0}
+#finance-cabinet-v2 .dc-plan-card svg{display:block;width:100%;height:160px;margin:5px auto}
+#finance-cabinet-v2 .dc-plan-card dl{margin:0;display:grid;gap:10px}
+#finance-cabinet-v2 .dc-plan-card dl>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#finance-cabinet-v2 .dc-plan-card dt{color:#626b76;font-size:11px}
+#finance-cabinet-v2 .dc-plan-card dd{margin:0;font-size:13px;font-variant-numeric:tabular-nums}
+#finance-cabinet-v2 .dc-plan-note{grid-column:1/-1}
+@media(max-width:850px){#finance-cabinet-v2 .dc-plan-grid{grid-template-columns:1fr}#finance-cabinet-v2 .dc-plan-card svg{height:150px}#finance-navigation .finance-period{width:100%;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}}
