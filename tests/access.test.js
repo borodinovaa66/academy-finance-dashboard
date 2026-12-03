@@ -5,9 +5,9 @@ let proc,dir,base;
 test.before(async()=>{
  dir=fs.mkdtempSync(path.join(os.tmpdir(),'finance-cabinet-test-'));
  fs.mkdirSync(path.join(dir,'private'));
- fs.writeFileSync(path.join(dir,'private','cabinet.html'),'<h1>PROTECTED_FINANCIAL_SENTINEL</h1>');
- fs.writeFileSync(path.join(dir,'private','expenses-2026-12-owner.html'),'<h1>PERSONAL_DECEMBER_TEST</h1>');
- fs.writeFileSync(path.join(dir,'private','expenses-2026-12-shared.html'),'<h1>SHARED_DECEMBER_TEST</h1>');
+ fs.writeFileSync(path.join(dir,'private','cabinet.html'),'<html><head></head><body><h1>PROTECTED_FINANCIAL_SENTINEL</h1></body></html>');
+ fs.writeFileSync(path.join(dir,'private','expenses-2026-12-owner.html'),'<html><head></head><body><h1>PERSONAL_DECEMBER_TEST</h1></body></html>');
+ fs.writeFileSync(path.join(dir,'private','expenses-2026-12-shared.html'),'<html><head></head><body><h1>SHARED_DECEMBER_TEST</h1></body></html>');
  fs.writeFileSync(path.join(dir,'private','budget-explorer.json'),JSON.stringify({schemaVersion:1,months:{'2026-11':{asOf:'2026-11-16',status:'draft',income:{id:'income',name:'Income',amount:100},expense:{id:'expense',name:'Expenses',amount:50,children:[{id:'pay',name:'Payroll',amount:50,personalDetail:true,children:[{id:'person',name:'PRIVATE_BUDGET_SENTINEL',amount:50}]}]}}}}));
  fs.writeFileSync(path.join(dir,'private','cash-plan.json'),JSON.stringify({schemaVersion:1,months:{'2026-11':{status:'draft',income:{kind:'cash_receipts_target',total:10,rows:[{name:'FICTIONAL_BUDGET_SENTINEL',kind:'new_sales',amount:10}]},expense:{total:5,blocks:[{name:'Test',amount:5}]}}}}));
  const port=22000+Math.floor(Math.random()*5000);base=`http://127.0.0.1:${port}`;
@@ -63,7 +63,21 @@ test('December expense links resume after sign-in and return the correct private
     const report = await fetch(base + route, {headers});
     assert.equal(report.status,200);
     assert.match(report.headers.get('cache-control'),/no-store/);
-    assert.equal(await report.text(),role === 'owner' ? '<h1>PERSONAL_DECEMBER_TEST</h1>' : '<h1>SHARED_DECEMBER_TEST</h1>');
+    const html=await report.text();
+    assert.ok(html.includes(role === 'owner' ? '<h1>PERSONAL_DECEMBER_TEST</h1>' : '<h1>SHARED_DECEMBER_TEST</h1>'));
+    if(role!=='owner')assert.doesNotMatch(html,/PERSONAL_DECEMBER_TEST/);
   }
 });
 test('main address opens the current daily cabinet and keeps administrative access separate',async()=>{const owner=await login('owner');const landing=await fetch(base+'/',{headers:{Cookie:owner},redirect:'manual'});assert.equal(landing.headers.get('location'),'/cabinet#daily');const admin=await login('admin');const forbidden=await fetch(base+'/cabinet',{headers:{Cookie:admin}});assert.equal(forbidden.status,403);assert.match(forbidden.headers.get('content-type'),/text\/html/);assert.match(await forbidden.text(),/Войти как собственник/);assert.equal((await fetch(base+'/api/cabinet/daily?month=2026-12',{headers:{Cookie:admin}})).status,403);});
+
+test('finance users can move between the original plan-fact and every cabinet report',async()=>{
+ const headers={Cookie:await login('owner')};
+ for(const route of ['/cabinet','/cabinet/expenses/2026-12','/?legacy=1']){
+  const response=await fetch(base+route,{headers});assert.equal(response.status,200);
+  const html=await response.text();
+  assert.match(html,/id="finance-navigation"/);
+  for(const href of ['/cabinet#daily','/?legacy=1','/cabinet#overview','/cabinet#pnl','/cabinet#cash','/cabinet#budget','/cabinet/expenses/2026-12'])assert.ok(html.includes('href="'+href+'"'),route+' missing '+href);
+ }
+ const anonymous=await fetch(base+'/?legacy=1');assert.doesNotMatch(await anonymous.text(),/id="finance-navigation"/);
+ const admin=await fetch(base+'/?legacy=1',{headers:{Cookie:await login('admin')}});assert.doesNotMatch(await admin.text(),/id="finance-navigation"/);
+});

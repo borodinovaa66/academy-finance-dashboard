@@ -307,6 +307,9 @@ function renderDashboard() {
   const isNetFlowRisk = summary.net_cash_flow_status === "risk";
   const isNetFlowNegative = summary.net_cash_flow < 0;
   const latestEntry = summary.latest_entry;
+  if (byId('manual-report-status')) byId('manual-report-status').textContent = latestEntry
+    ? `Ежедневный план-факт по ручным записям. Месяц ${state.month}; последняя внесённая дата ${formatDate(latestEntry.report_date)}. Автоматические банковские загрузки здесь не учитываются.`
+    : `Ежедневный план-факт по ручным записям. За ${state.month} фактические данные не внесены; нули не подтверждают отсутствие поступлений и расходов. План взят из ручной формы этого отчёта.`;
   const reportDate = reportDateIso();
   const dailyIncome = latestEntry ? latestEntry.client_income + latestEntry.deposit_income : 0;
   const dailyRefunds = latestEntry?.client_refunds || 0;
@@ -671,6 +674,10 @@ async function init() {
     return;
   }
   state.user = me.user;
+  if (new URLSearchParams(location.search).get('legacy') === '1' && me.user.role !== 'admin') {
+    document.title = 'Ежедневный план-факт · Финансовый кабинет';
+    byId('pageTitle').textContent = 'Ежедневный план-факт';
+  }
   if (new URLSearchParams(location.search).get('view') === 'expenses-2026-12') {
     window.location.replace('/cabinet/expenses/2026-12' + window.location.hash);
     return;
@@ -693,6 +700,11 @@ byId("loginForm").addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify({ login: form.get("login"), password: form.get("password") }),
     });
+    if (new URLSearchParams(location.search).get('legacy') === '1') {
+      // Reload the authenticated page so it receives the shared server-rendered menu.
+      window.location.reload();
+      return;
+    }
     await init();
   } catch (error) {
     byId("loginError").textContent = error.message;

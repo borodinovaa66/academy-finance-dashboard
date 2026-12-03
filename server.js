@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { readDailyReport } = require('./src/daily');
 const { readBudget, injectBudgetAssets } = require('./src/budget');
+const { injectFinanceNavigation } = require('./src/navigation');
 const {
   SESSION_TTL_MS,
   clearSessionCookie,
@@ -288,6 +289,8 @@ function serveStatic(req, res, url) {
   filePath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, "");
   const fullPath = path.join(PUBLIC_DIR, filePath);
   if (!fullPath.startsWith(PUBLIC_DIR)) return send(res, 403, "Forbidden");
+  const showFinanceNavigation = fullPath === path.join(PUBLIC_DIR, 'index.html') &&
+    ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role);
   const staticHeaders = {
     "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
     Pragma: "no-cache",
@@ -304,7 +307,7 @@ function serveStatic(req, res, url) {
       return;
     }
     res.writeHead(200, { "Content-Type": mimeTypes[path.extname(fullPath)] || "application/octet-stream", ...staticHeaders });
-    res.end(content);
+    res.end(showFinanceNavigation ? injectFinanceNavigation(content.toString('utf8')) : content);
   });
 }
 
@@ -331,7 +334,7 @@ const server = http.createServer(async (req, res) => {
       const content = fs.readFileSync(path.join(PRIVATE_DIR, file), 'utf8');
       res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','X-Frame-Options':'SAMEORIGIN','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin',
         'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"});
-      res.end(expenses ? content : injectBudgetAssets(content));
+      res.end(injectFinanceNavigation(expenses ? content : injectBudgetAssets(content)));
     } else if (url.pathname === '/' && !url.searchParams.has('legacy') && ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role)) {
       const destination = url.searchParams.get('view') === 'expenses-2026-12' ? DECEMBER_EXPENSES : '/cabinet#daily';
       res.writeHead(302, {Location:destination, 'Cache-Control':'no-store'});res.end();
