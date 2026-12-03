@@ -218,7 +218,7 @@
           matches.map(g=>'<a class="er-ranking" href="'+url(m,'auto-'+g.id)+'"><span class="er-rank" aria-label="Приоритет '+g.rank+'">'+g.rank+'</span><div><strong>'+escape(g.title)+'</strong><span>'+escape(g.effort)+'</span></div><small>'+escape(g.kind)+'</small><b aria-hidden="true">→</b></a>').join('')+'</section>';
       }).join('');
       return '<article class="er-detail"><h3 class="er-title">План автоматизации расходов</h3>'+
-        '<p class="er-action">Разобраны '+scope.count+' строк на <strong>'+money(scope.total)+'</strong>. Из расходов выделены операции, которые можно упростить кодом, правилами или ИИ. Сумма строки показывает масштаб процесса. Денежный эффект нужно подтвердить изменением платежей.</p>'+
+        '<p class="er-action">Строк в оценке — '+scope.count+'. Их сумма по декабрьскому плану — <strong>'+money(scope.total)+'</strong>. Для каждой строки указаны операции, которые можно упростить кодом, правилами или ИИ. Денежный эффект подтверждается изменением платежей.</p>'+
         '<div class="er-values">'+summary+'</div><p class="er-note">Ещё '+money(scope.payrollCharges)+' в ФОТ бюджета помечены как налоги по договорам. Они остаются в ФОТ, а в сумму анализируемых операций входят только вознаграждения. Налоги бизнеса исключены из этой оценки.</p>'+
         '<div class="er-first"><strong>'+escape(first.title)+'</strong><p>'+escape(first.why)+' Подтверждённая экономия по журналу на '+date(review.asOf)+' — '+money(review.confirmed)+'.</p>'+
         '<div class="er-small-links">'+linkTo('auto-'+first.id,'Открыть первый пилот →')+linkTo('auto-'+first.payrollPilot,'Первый пилот по ФОТ →')+'</div></div>'+
