@@ -680,7 +680,9 @@ async function init() {
   }
   if (['expenses-2026-12','expenses'].includes(new URLSearchParams(location.search).get('view'))) {
     const params=new URLSearchParams(location.search),month=params.get('month')||'2026-12';
-    window.location.replace('/cabinet?month='+encodeURIComponent(month)+'#expenses');
+    const key = params.get('review') || '';
+    const review = /^[a-z][a-z0-9-]{0,40}$/.test(key) ? '&review='+key : '';
+    window.location.replace('/cabinet?month='+encodeURIComponent(month)+review+'#expenses');
     return;
   }
   if (['owner', 'accountant', 'viewer'].includes(me.user.role) && new URLSearchParams(location.search).get('legacy') !== '1') {

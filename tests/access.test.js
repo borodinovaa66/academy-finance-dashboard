@@ -83,6 +83,19 @@ test('finance users can move between the original plan-fact and every cabinet re
  const admin=await fetch(base+'/?legacy=1',{headers:{Cookie:await login('admin')}});assert.doesNotMatch(await admin.text(),/id="finance-navigation"/);
 });
 
+test('a shared expense decision returns to its month and card after sign-in', async()=>{
+ const alias='/cabinet/expenses/2026-12?review=case-example';
+ const landing='/cabinet?month=2026-12&review=case-example#expenses';
+ const signIn='/?month=2026-12&view=expenses&review=case-example';
+ for(const entry of [alias,landing]){
+  assert.equal((await fetch(base+entry,{redirect:'manual'})).headers.get('location'),signIn);
+ }
+ const headers={Cookie:await login('owner')};
+ for(const entry of [alias,signIn]){
+  assert.equal((await fetch(base+entry,{headers,redirect:'manual'})).headers.get('location'),landing);
+ }
+});
+
 test('old daily and dated expense links open the unified report with their month',async()=>{
  const headers={Cookie:await login('owner')};
  for(const [route,target]of [['/?legacy=1&month=2026-01','/cabinet?month=2026-01#daily'],['/cabinet/expenses/2026-08','/cabinet?month=2026-08#expenses']]){

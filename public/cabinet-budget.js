@@ -9,6 +9,7 @@
   const palette = ['#2f6478','#7d9f93','#c2a36d','#8b86a7','#7093aa','#a77878','#a4ad76'];
   const labels = {plan:'План', estimate:'Расчётная оценка', reserve:'Условный резерв', prior_period:'Прошлый период', unknown:'Не определено'};
   let report = null, mode = 'expense', selected = 'expense', generation = 0;
+  let reviewScreen = null, renderedReview = '';
   const tab = document.createElement('button');
   tab.type = 'button'; tab.className = 'fc-tab'; tab.id = 'fc-tab-budget'; tab.textContent = 'Бюджет'; tab.setAttribute('aria-selected','false');
   q('nav').append(tab);
@@ -23,8 +24,10 @@
     <div class="ov-heading"><div><p class="ov-eyebrow">ПЛАНИРОВАНИЕ</p><h2>Бюджет</h2><p class="ov-note">От крупных блоков до составляющих и исходных строк.</p></div><label class="be-month">Месяц<input id="budget-month" type="month" value="2026-11" min="2026-01"></label></div>
     <p id="budget-status" class="real-warning" role="status" aria-live="polite">Получение бюджета…</p>
     <p id="budget-sync-status" class="ov-note" role="status" aria-live="polite"></p>
+    <div id="expense-review-pane" hidden></div>
     <div id="budget-content" hidden>
       <div class="be-kpis" id="budget-kpis"></div>
+      <a id="expense-review-shortcut" class="er-shortcut" hidden>Рекомендации по расходам →</a>
       <div class="be-controls"><div class="be-modes" role="group" aria-label="Часть бюджета"><button type="button" data-budget-mode="expense">Расходы</button><button type="button" data-budget-mode="income">Поступления</button></div><label class="be-scenario"><input type="checkbox" id="budget-include-prior" checked>Включать переходящие резервы прошлых периодов <strong id="budget-prior-amount"></strong></label></div>
       <p id="budget-scenario-note" class="ov-note"></p>
       <nav id="budget-crumbs" class="be-crumbs" aria-label="Уровни бюджета"></nav>
@@ -32,6 +35,7 @@
         <div class="be-explore"><div id="budget-chart" class="be-chart"></div><div id="budget-children"></div></div>
         <div id="budget-source" class="be-source"></div>
       </section>
+      <div id="expense-review-summary"></div>
       <details class="ov-panel be-method"><summary>Допущения и недостающие данные</summary><ul id="budget-notes"></ul><div id="budget-gaps"></div></details>
       <details class="ov-panel be-method"><summary>Источники и дата версии</summary><p id="budget-version-note"></p><div id="budget-sources" class="be-source-links"></div></details>
     </div>`;
@@ -94,6 +98,28 @@
   }
   function render() {
     if (!report) return;
+    const expensesScreen = location.hash === '#expenses';
+    const reviewKey = expensesScreen ? new URLSearchParams(location.search).get('review') : '';
+    const reviewPane = bq('#expense-review-pane');
+    reviewPane.hidden = !reviewKey;
+    const reviewShortcut = bq('#expense-review-shortcut');
+    reviewShortcut.hidden = !expensesScreen || !report.review;
+    reviewShortcut.href = window.financeExpenseReview.url(report.month,'decisions');
+    bq('.ov-heading h2').textContent = reviewKey ? 'Решения по расходам' : expensesScreen ? 'Расходы' : 'Бюджет';
+    bq('.ov-heading .ov-note').hidden = Boolean(reviewKey);
+    bq('#budget-status').hidden = Boolean(reviewKey);
+    bq('#budget-sync-status').hidden = Boolean(reviewKey);
+    if(reviewKey){
+      bq('#budget-content').hidden = true;
+      // The one-minute refresh may return identical data. Preserve reading position and filters.
+      const signature = JSON.stringify([report.month, reviewKey, report.review ?? null]);
+      if(renderedReview !== signature){
+        reviewScreen.render(reviewPane,reviewKey);
+        renderedReview = signature;
+      }
+      return;
+    }
+    renderedReview = '';
     bq('#budget-content').hidden = false;
     const withPrior = bq('#budget-include-prior').checked;
     const income = report.income, expense = filtered(report.expense);
@@ -111,6 +137,13 @@
       bq('#budget-kpis').innerHTML=`<button type="button" class="be-kpi" data-budget-mode="income"><span>План поступлений</span><strong>${money(income.amount)}</strong></button><button type="button" class="be-kpi" data-budget-mode="expense"><span>План затрат</span><strong>${money(expense.amount)}</strong></button><article class="be-kpi"><span>План денежного потока</span><strong>${income.amount===null?'Не определено':money(Math.round((income.amount-expense.amount)*100)/100)}</strong></article>`;
       bq('#budget-scenario-note').textContent='План из бюджетных форм BI за выбранный месяц. Факт банковских списаний показан в ежедневном отчёте; он не заменяет начисленные расходы по статьям.';
     }
+    const expenseCards = expensesScreen && report.review?.state === 'ready';
+    bq('#budget-kpis').classList.toggle('er-budget-blocks', expenseCards);
+    bq('.be-controls').hidden = expenseCards;
+    if(expenseCards){
+      bq('#budget-kpis').innerHTML = expense.children.map(block => '<button type="button" class="be-kpi" data-budget-node="'+esc(block.id)+'"><span>'+esc(block.name)+'</span><strong>'+money(block.amount)+'</strong><small>'+percent(block.amount,expense.amount)+' плана расходов</small></button>').join('');
+    }
+    bq('#expense-review-summary').innerHTML = expensesScreen && mode==='expense' ? reviewScreen.summary(node) : '';
     section.querySelectorAll('[data-budget-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.budgetMode === mode)));
     bq('#budget-crumbs').innerHTML = path.map((n,i) => `<button type="button" data-budget-node="${esc(n.id)}" ${i===path.length-1?'aria-current="page"':''}>${esc(n.name)}</button>`).join('<span aria-hidden="true">›</span>');
     bq('#budget-level-label').textContent = mode === 'expense' ? 'СОСТАВ РАСХОДНОГО ПРОЕКТА' : 'СТРУКТУРА ПЛАНА ПОСТУПЛЕНИЙ';
@@ -145,14 +178,15 @@
   bq('#budget-month').addEventListener('change', () => {if(window.financePeriod)window.financePeriod.setMonth(bq('#budget-month').value);else load();});
   async function load(preserve=false) {
     const id = ++generation;
-    if(!preserve){report = null; bq('#budget-content').hidden = true; bq('#budget-status').textContent = 'Получение бюджета…';}
+    if(!preserve){report = null; renderedReview=''; bq('#expense-review-pane').hidden=true; bq('#budget-status').hidden=false; bq('#budget-sync-status').hidden=false; bq('#budget-content').hidden = true; bq('#budget-status').textContent = 'Получение бюджета…';}
     try {
       const response = await fetch('/api/cabinet/budget?month='+encodeURIComponent(bq('#budget-month').value),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
       if (response.status === 401) { location.replace('/'); return; }
       const payload = await response.json(); if (id !== generation) return;
       if (!response.ok) throw Error(payload.error || 'Не удалось прочитать источник');
       report = payload.budget;
-      if (!report) { bq('#budget-content').hidden=true;bq('#budget-sync-status').textContent='';bq('#budget-status').textContent = 'Для выбранного месяца проверенный бюджет ещё не опубликован. Отсутствующие суммы не считаются нулевыми.'; return; }
+      if (!report) { bq('#expense-review-pane').hidden=true;bq('#budget-status').hidden=false;bq('#budget-content').hidden=true;bq('#budget-sync-status').textContent='';bq('#budget-status').textContent = 'Для выбранного месяца проверенный бюджет ещё не опубликован. Отсутствующие суммы не считаются нулевыми.'; return; }
+      reviewScreen=window.financeExpenseReview.create(report);
       if(!preserve){mode = 'expense'; selected = 'expense';} render();
     } catch (error) { if (id === generation) {if(report)bq('#budget-sync-status').textContent='Не удалось проверить обновление страницы. Сохранена последняя загруженная версия; следующая проверка — через минуту.';else bq('#budget-status').textContent = 'Бюджет не загружен: '+error.message;} }
   }

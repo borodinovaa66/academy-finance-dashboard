@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {generationFile,syncStatus,syncNote}=require('./budget-generation');
 const {readMonthlyFile}=require('./monthly-data');
+const {readExpenseReview}=require('./expense-review');
 
 function validateBudgetSnapshot(data) {
   if (data?.schemaVersion !== 1 || !data.months || typeof data.months !== 'object') throw new Error('Invalid budget schema');
@@ -50,13 +51,15 @@ function readBudget(privateDir, month, role) {
     }
     return {...node, ...(node.children ? {children: node.children.map(visible)} : {})};
   }
-  return {...report, notes:report.notes?.map(note=>note.startsWith('Сайт автоматически читает источники')?syncNote:note),month, income: visible(report.income), expense: visible(report.expense), personalDetailVisible: role === 'owner',sync:monthly.months[month]?{state:'snapshot',checkedAt:report.capturedAt||report.asOf,sourceUrl:report.sourceUrl}:syncStatus(privateDir)};
+  const expense = visible(report.expense);
+  const review = readExpenseReview(privateDir, month, report.expense, expense, role);
+  return {...report, notes:report.notes?.map(note=>note.startsWith('Сайт автоматически читает источники')?syncNote:note),month, income: visible(report.income), expense, ...(review ? {review} : {}), personalDetailVisible: role === 'owner',sync:monthly.months[month]?{state:'snapshot',checkedAt:report.capturedAt||report.asOf,sourceUrl:report.sourceUrl}:syncStatus(privateDir)};
 }
 
 function injectBudgetAssets(html) {
   if (html.includes('id="cabinet-budget-module"')) return html;
-  return html.replace('</head>', '<link rel="stylesheet" href="/cabinet-budget.css?v=20261117-sync2"></head>')
-    .replace('</body>', '<script id="cabinet-budget-module" src="/cabinet-budget.js?v=20261117-sync2"></script></body>');
+  return html.replace('</head>', '<link rel="stylesheet" href="/cabinet-budget.css?v=20261117-sync2"><link rel="stylesheet" href="/expense-review.css?v=1"></head>')
+    .replace('</body>', '<script src="/expense-review.js?v=1"></script><script id="cabinet-budget-module" src="/cabinet-budget.js?v=20261203-review"></script></body>');
 }
 
 module.exports = {validateBudgetSnapshot, readBudget, injectBudgetAssets};

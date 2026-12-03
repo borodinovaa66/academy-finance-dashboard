@@ -1,0 +1,63 @@
+#fc-budget .er-summary,#expense-review-pane{--er-ink:#193843;--er-dim:#49616b;--er-line:#d8e3e3;--er-teal:#1f625b;color:var(--er-ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#fc-budget [hidden]{display:none!important}
+.er-summary,#expense-review-pane .er-detail,#expense-review-pane .er-intro{background:#fff;border:1px solid var(--er-line);border-radius:14px;padding:24px}
+.er-summary{margin:18px 0;background:#f4f8f6;border-top:3px solid var(--er-teal)}
+.er-summary-head,.er-intro,.er-top,.er-tabs,.er-small-links,.er-chips,.er-filters{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.er-summary-head,.er-intro,.er-top{justify-content:space-between}
+.er-summary-head>div,.er-intro>div:first-child{flex:1;min-width:min(100%,290px)}
+#fc-budget .er-summary h3,#fc-budget #expense-review-pane h3{margin:0 0 7px;font-size:21px;line-height:1.25;color:var(--er-ink)}
+.er-summary p,.er-detail p,.er-intro p,.er-lead{margin:6px 0 12px;line-height:1.55}
+.er-summary a,#expense-review-pane a,.er-shortcut{color:#215e74;text-decoration:underline;text-underline-offset:3px}
+.er-summary .er-primary{display:inline-flex;align-items:center;min-height:42px;border-radius:7px;padding:8px 13px;background:var(--er-teal);color:white;text-decoration:none;font-size:14px;font-weight:600}
+.er-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.er-value,.er-confirmed{min-width:0;background:#f1f5f3;border:1px solid #dfe8e3;border-radius:9px;padding:13px 15px}
+.er-value>span,.er-value>small,.er-confirmed>span,.er-confirmed>small{display:block;color:var(--er-dim);font-size:13px}
+.er-value>strong,.er-confirmed>strong{display:block;font-size:clamp(23px,2.4vw,31px);letter-spacing:-.045em;line-height:1.25;font-variant-numeric:tabular-nums;margin:4px 0;color:var(--er-ink)}
+.er-value .er-text-value{font-size:19px;letter-spacing:-.02em}
+.er-values.er-pair{grid-template-columns:repeat(2,minmax(0,1fr));margin:19px 0}
+.er-small-links,.er-top,.er-mini a,.er-shortcut{font-size:13px}.er-top{color:var(--er-dim);margin:8px 0 14px}
+.er-tabs{gap:4px;border-bottom:1px solid var(--er-line);margin:10px 0 18px}
+#expense-review-pane .er-tabs a{padding:10px 13px;margin-bottom:-1px;text-decoration:none;color:var(--er-dim);border-bottom:3px solid transparent}
+#expense-review-pane .er-tabs [aria-current=page]{border-color:var(--er-teal);font-weight:650;color:var(--er-ink)}
+#expense-review-pane .er-intro{background:#eaf3f0}
+.er-confirmed{background:#fff}
+.er-note,.er-context,.er-case-effect span,.er-record small{color:var(--er-dim);font-size:12px;line-height:1.4}
+.er-chips,.er-filters{margin:20px 0;gap:7px}
+#expense-review-pane .er-chips a{display:inline-flex;padding:7px 10px;border:1px solid var(--er-line);border-radius:20px;text-decoration:none;color:var(--er-ink);font-size:13px}
+#expense-review-pane .er-chips [aria-current=page]{background:#e5efec;border-color:#95b9ac}
+.er-group{margin:26px 0}.er-group h3 small{font-size:13px;color:var(--er-dim);font-weight:500;margin-left:4px}
+#expense-review-pane .er-case,#expense-review-pane .er-record{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,.48fr) 15px;align-items:center;gap:16px;margin:5px 0;padding:13px 16px;border:1px solid var(--er-line);border-radius:8px;background:#fff;text-decoration:none;color:var(--er-ink)}
+#expense-review-pane .er-case:hover,#expense-review-pane .er-record:hover{border-color:#81a99e;background:#f8fbf9}
+.er-case strong,.er-record strong,.er-record span,.er-context,.er-record small,.er-case-effect span{display:block}.er-case-effect,.er-record>div:nth-child(2){text-align:right}
+.er-case-effect strong,.er-record>div:nth-child(2) strong{font-size:14px;font-variant-numeric:tabular-nums}
+.er-context,.er-record small{margin:2px 0}
+.er-record>div:first-child>span{font-size:13px;color:#405962;margin-top:3px}
+.er-detail h4{font-size:16px;margin:23px 0 9px}
+#fc-budget #expense-review-pane .er-title{font-size:clamp(23px,2.5vw,33px);max-width:38ch;letter-spacing:-.025em}
+.er-action{max-width:82ch;font-size:16px}
+.er-copy{margin-top:20px;display:grid;justify-items:start;gap:6px}
+.er-copy-button{padding:9px 14px;border:1px solid #a7c3bb;border-radius:7px;background:#edf5f1;color:#204e45;font:inherit;cursor:pointer}
+.er-copy>span{display:block;width:100%;font-size:13px;color:var(--er-dim)}
+.er-copy textarea{display:block;width:100%;min-height:145px;margin-top:8px;font:inherit}
+.er-priority{display:inline-block;margin-bottom:12px;padding:3px 8px;border-radius:4px;color:#32594b;background:#e6f0e9;font-size:12px;font-weight:600}
+.er-p0,.er-p4{color:#70512c;background:#f5eddf}
+.er-facts{margin:16px 0}
+.er-facts>div{display:grid;grid-template-columns:minmax(140px,.35fr) minmax(0,1fr);gap:20px;border-top:1px solid var(--er-line);padding:11px 0}
+.er-facts dt{color:var(--er-dim);font-size:13px}.er-facts dd{margin:0;line-height:1.5;overflow-wrap:anywhere}
+.er-filters label{display:grid;gap:3px;color:var(--er-dim);font-size:12px}
+.er-filters select{color:var(--er-ink);background:#fff;border:1px solid var(--er-line);border-radius:6px;font-family:inherit;font-size:14px;padding:7px;min-height:36px}
+.er-shortcut{display:inline-block;margin:4px 0 12px}
+#fc-budget .er-budget-blocks{grid-template-columns:repeat(4,minmax(0,1fr))}
+#fc-budget .er-budget-blocks strong{font-size:clamp(19px,2.3vw,31px)}
+@media(max-width:850px){#fc-budget .er-budget-blocks{grid-template-columns:repeat(2,minmax(0,1fr))}#fc-budget .er-budget-blocks .be-kpi:last-child{grid-column:auto}}
+@media(max-width:620px){
+  .er-summary,#expense-review-pane .er-detail,#expense-review-pane .er-intro{padding:15px}
+  .er-values,.er-values.er-pair{grid-template-columns:1fr;gap:5px}
+  .er-top,.er-tabs,.er-small-links{gap:7px}
+  .er-value{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:9px 11px}.er-value>strong{font-size:21px}.er-value>small{grid-column:1/-1}
+  .er-value .er-text-value{font-size:16px}
+  .er-facts>div{grid-template-columns:1fr;gap:3px}
+  #expense-review-pane .er-case,#expense-review-pane .er-record{grid-template-columns:minmax(0,1fr) 14px;gap:6px;padding:11px}
+  .er-case-effect,.er-record>div:nth-child(2){grid-column:1;text-align:left}.er-case>span:last-child,.er-record>span:last-child{grid-column:2;grid-row:1/3}
+  #expense-review-pane .er-tabs a{padding:8px 6px;font-size:13px}
+}

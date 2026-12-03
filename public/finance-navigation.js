@@ -13,7 +13,9 @@
   try{
    const requested=location.hash.slice(1),screen=screens.includes(requested)?requested:'daily';
    if(location.pathname==='/cabinet'){
-    history.replaceState(null,'','?month='+month+'#'+screen);
+    const previous=new URLSearchParams(location.search),key=previous.get('review')||'';
+    const review=screen==='expenses'&&previous.get('month')===month&&/^[a-z][a-z0-9-]{0,40}$/.test(key)?'&review='+key:'';
+    history.replaceState(null,'','?month='+month+review+'#'+screen);
     if(['budget','expenses'].includes(screen)&&window.financeBudget)window.financeBudget.show(screen);
     else{const button=document.getElementById('fc-tab-'+screen);if(button&&button.getAttribute('aria-selected')!=='true')button.click();}
     window.dispatchEvent(new CustomEvent('finance:screen-change',{detail:{screen,month}}));

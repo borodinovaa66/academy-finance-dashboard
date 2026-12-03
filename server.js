@@ -322,10 +322,16 @@ const server = http.createServer(async (req, res) => {
   try {
     const expenseRoute=/^\/cabinet\/expenses\/(20\d{2}-(?:0[1-9]|1[0-2]))$/.exec(url.pathname);
     const expenses = !!expenseRoute;
+    const reviewKey = url.searchParams.get('review') || '';
+    const reviewQuery = /^[a-z][a-z0-9-]{0,40}$/.test(reviewKey) ? '&review='+reviewKey : '';
+    const requestedMonth = url.searchParams.get('month');
+    const validMonth = /^20\d{2}-(0[1-9]|1[0-2])$/.test(requestedMonth || '');
     if ((url.pathname === '/cabinet' || expenses) && req.method === 'GET') {
       const user = getCurrentUser(req);
       if (!user) {
-        res.writeHead(302, {Location: expenses ? '/?month='+expenseRoute[1]+'&view=expenses' : '/', 'Cache-Control':'no-store'});
+        const month = expenses ? expenseRoute[1] : requestedMonth;
+        const next = expenses || (reviewQuery && validMonth) ? '/?month='+month+'&view=expenses'+reviewQuery : '/';
+        res.writeHead(302, {Location: next, 'Cache-Control':'no-store'});
         res.end();
         return;
       }
@@ -335,7 +341,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       requireRole(user, ['owner', 'accountant', 'viewer']);
-      if(expenses){res.writeHead(302,{Location:'/cabinet?month='+expenseRoute[1]+'#expenses','Cache-Control':'no-store'});res.end();return;}
+      if(expenses){res.writeHead(302,{Location:'/cabinet?month='+expenseRoute[1]+reviewQuery+'#expenses','Cache-Control':'no-store'});res.end();return;}
       const file = expenses
         ? (user.role === 'owner' ? 'expenses-2026-12-owner.html' : 'expenses-2026-12-shared.html')
         : 'cabinet.html';
@@ -346,7 +352,7 @@ const server = http.createServer(async (req, res) => {
     } else if (url.pathname === '/' && ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role) && !(url.searchParams.get('edit')==='1'&&getCurrentUser(req)?.role==='accountant')) {
       const month=url.searchParams.get('month'),period=/^20\d{2}-(0[1-9]|1[0-2])$/.test(month||'')?'?month='+month:'';
       const view=url.searchParams.get('view');
-      const destination = view==='expenses-2026-12' ? '/cabinet?month=2026-12#expenses' : view==='expenses'?'/cabinet'+period+'#expenses':'/cabinet'+period+'#daily';
+      const destination = view==='expenses-2026-12' ? '/cabinet?month=2026-12'+reviewQuery+'#expenses' : view==='expenses'?'/cabinet'+(period||'?month='+reportMonth())+reviewQuery+'#expenses':'/cabinet'+period+'#daily';
       res.writeHead(302, {Location:destination, 'Cache-Control':'no-store'});res.end();
     } else if (url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url);
