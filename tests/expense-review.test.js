@@ -21,18 +21,24 @@ test('expense decisions use the exact source version and cannot expose individua
   fs.writeFileSync(file, JSON.stringify({
     schemaVersion:1,month:'2026-12',asOf:'2026-12-03',totalRows:2,confirmed:0,
     budgetHash:createHash('sha256').update(JSON.stringify(expense)).digest('hex'),
-    rows:{r2:{check:'Private payroll evidence'},r3:{check:'Public decision evidence'}},
+    rows:{r2:{check:'Private payroll evidence',automation:{process:'pilot',task:'Private employee work'}},
+      r3:{check:'Public decision evidence',automation:{process:'pilot',task:'Shared service work'}}},
+    automationPlan:{groups:[{id:'pilot',rank:1,title:'Pilot',refs:['r2','r3'],payrollSubtotal:20}],
+      scope:{total:22,count:2,totals:{payroll:20,services:2},counts:{payroll:1,services:1}}, first:{id:'pilot',title:'Pilot',why:'Review',payrollPilot:'pilot'},sources:{}},
     cases:[{id:'pilot',refs:['r2'],base:20},{id:'private',refs:['r2'],base:20,ownerOnly:true},{id:'service',refs:['r3'],base:2}]
   }));
   const owner=readBudget(dir,'2026-12','owner').review;
   assert.equal(owner.state,'ready');
   assert.equal(owner.cases.length,3);
   assert.match(JSON.stringify(owner),/Private payroll evidence/);
+  assert.equal(owner.rows.r2.automation.task,'Private employee work');
   for (const role of ['accountant','viewer']) {
     const shared=readBudget(dir,'2026-12',role).review;
     assert.deepEqual(Object.keys(shared.rows),['r3']);
     assert.deepEqual(shared.cases[0],{id:'pilot',refs:[],base:null});
-    assert.doesNotMatch(JSON.stringify(shared),/Private payroll evidence|"r2"|"private"/);
+    assert.equal(shared.automationPlan.groups[0].id,'pilot');
+    assert.equal(shared.rows.r3.automation.task,'Shared service work');
+    assert.doesNotMatch(JSON.stringify(shared),/Private payroll evidence|Private employee work|payrollSubtotal|"r2"|"private"/);
   }
   assert.equal(readBudget(dir,'2026-11','owner'),null);
   // Keep the totals unchanged and change a single covered line's purpose.

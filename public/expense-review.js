@@ -37,6 +37,13 @@
     const linkTo=(id,title,cls='')=>link(m,id,title,cls);
     const rowName=(node,parent)=>parent?.person?parent.name+' · '+node.name:node.name;
     const empty='В выбранной группе нет рекомендаций.';
+    const plan=ready?review.automationPlan:null;
+    const phases=['','Быстрые проверки','Пилоты на одном процессе','Сверка нескольких систем','Сохранить основную услугу'];
+    const phasesText=['','Одна выгрузка или таблица. Ошибку легко исправить до оплаты или отправки отчёта.',
+      'Нужны владелец, выборка и сравнение с ручной работой. Пилот идёт параллельно с обычным процессом.',
+      'Нужны несколько источников, права доступа, испытание исключений и защита продаж или непрерывности.',
+      'Автоматизации поддаётся подготовка. Основную цену определяют проведение занятия, права и условия договора.'];
+    const groupFor=id=>plan?.groups.find(g=>g.id===id);
 
     function notice() {
       if(review?.state==='outdated')return 'После оценки изменился исходный план. Рекомендации и суммы появятся после повторной сверки новой версии.';
@@ -62,12 +69,13 @@
         '<p>Четыре гипотезы затрагивают до <strong>'+money(cap())+'</strong> декабрьского плана. Подтверждённая экономия по журналу — <strong>'+money(review.confirmed)+'</strong>.</p></div>'+
         linkTo('decisions','Все рекомендации →','er-primary')+'</div>'+evidenceSplit()+
         '<div class="er-small-links">'+linkTo('case-consulting','Сверка рекламного консалтинга')+
-        linkTo('case-ad-platforms','Проверка площадок до размещения')+linkTo('case-payroll-pilot','Пилот по ФОТ')+'</div></section>';
+        linkTo('case-ad-platforms','Проверка площадок до размещения')+linkTo('case-payroll-pilot','Пилот по ФОТ')+
+        (plan?linkTo('automation','План автоматизации по всем расходам →'):'')+'</div></section>';
     }
     function navigation(key){
-      const current=key==='register'||/^r\d+$/.test(key)?'register':key==='method'?'method':'decisions';
+      const current=key==='register'||/^r\d+$/.test(key)?'register':key==='method'?'method':key==='automation'||key.startsWith('auto-')?'automation':'decisions';
       return '<nav class="er-tabs" aria-label="Разделы анализа">'+
-        [['decisions','Очередь решений'],['register','Все строки'],['method','Как оценивали']].map(([id,title])=>
+        [['decisions','Очередь решений'],...(plan?[['automation','Автоматизация']]:[]),['register','Все строки'],['method','Как оценивали']].map(([id,title])=>
           '<a href="'+url(m,id)+'" '+(current===id?'aria-current="page"':'')+'>'+title+'</a>').join('')+'</nav>';
     }
     function priority(c) {
@@ -158,12 +166,95 @@
     }
     function rowView(id){
       const {node,parent}=index.get(id),r=review.rows[id],related=cases.filter(c=>c.refs.includes(id));
+      const process=groupFor(r.automation?.process);
       return '<article class="er-detail">'+priority(r)+'<h3 class="er-title">'+escape(rowName(node,parent))+'</h3><p class="er-action">'+escape(r.verdict)+'</p>'+
         '<div class="er-values er-pair">'+amountCell('Строка декабрьского плана',node.amount)+'<div class="er-value"><span>Подразделение</span><strong class="er-text-value">'+escape(node.dept)+'</strong></div></div>'+
         '<dl class="er-facts">'+criterion('Что проверить',r.check)+criterion('Условие решения',r.gate)+criterion('Срок',r.when)+criterion('Тяжесть последствий',r.severity+' из 4, предварительная оценка')+
         criterion('Восстановление',r.rollback)+criterion('Описание в бюджете',node.desc||'В форме описание отсутствует.')+
         criterion('Исходная строка',(node.code||('BI-'+String(node.row).padStart(3,'0')))+' · '+(node.source?.cell||('Детализация, строка '+node.row)))+'</dl><div class="er-small-links">'+safeSource(node.source)+linkTo('register','К реестру строк')+'</div>'+
+        (process?'<section class="er-process-link"><h4>Участок для автоматизации</h4><p>'+escape(r.automation.task)+'</p>'+linkTo('auto-'+process.id,'План № '+process.rank+' · '+process.title+' →')+'</section>':'')+
         (related.length?'<h4>Связанные решения</h4>'+related.map(caseTile).join(''):'')+'</article>';
+    }
+    function processRows(group){
+      return Object.entries(review.rows).filter(([,r])=>r.automation?.process===group.id)
+        .sort(([a],[b])=>index.get(a).node.row-index.get(b).node.row);
+    }
+    function measurement(){
+      const fields=[['volume','Операций за месяц'],['before','Минут на операцию до пилота'],['after','Минут после, включая проверку'],
+        ['avoided','Устранимые выплаты за месяц, ₽'],['running','Поддержка, проверка и потеря маржи за месяц, ₽'],['initial','Разовые затраты на внедрение и переход, ₽']];
+      return '<details class="er-disclosure"><summary>Рассчитать свой сценарий</summary><p>Введите замеры для одного процесса. Поля можно заполнить отдельно для часов и денег. Для измеренного нуля введите 0. Расчёт выполняется в этой вкладке.</p>'+
+        '<div class="er-calc">'+fields.map(([id,label])=>'<label>'+escape(label)+'<input type="number" min="0" step="any" inputmode="decimal" data-er-input="'+id+'"></label>').join('')+'</div>'+
+        '<p data-er-time aria-live="polite">Для оценки часов нужны объём и длительность до и после.</p><p data-er-money aria-live="polite">Для оценки денег нужны три стоимостных показателя.</p>'+
+        '<small>Сценарий предполагает три одинаковых месяца. Разовую отмену покупки считайте один раз. В затраты включайте только добавленную стоимость, без повторного счёта одних и тех же часов.</small></details>';
+    }
+    function bindMeasurement(container){
+      const inputs=container.querySelectorAll('[data-er-input]');
+      if(!inputs.length)return;
+      const update=()=>{
+        const values=Object.fromEntries(Array.from(inputs,i=>[i.dataset.erInput,i.value!==''&&i.validity.valid&&Number.isFinite(i.valueAsNumber)?i.valueAsNumber:null]));
+        const {volume,before,after,avoided,running,initial}=values;
+        const time=container.querySelector('[data-er-time]'),cash=container.querySelector('[data-er-money]');
+        if([volume,before,after].every(x=>x!=null)){
+          const hours=volume*(before-after)/60;
+          time.textContent=(hours<0?'Дополнительная нагрузка':'Высвобождаемое время')+' за месяц — '+fmt.format(Math.abs(hours))+' ч.';
+        }else time.textContent='Для оценки часов нужны объём и длительность до и после.';
+        if([avoided,running,initial].every(x=>x!=null)){
+          const net=avoided-running;
+          const recovery=initial===0?'':net>0?' · Окупаемость внедрения '+fmt.format(initial/net)+' мес.':' · При этих условиях внедрение не окупается.';
+          cash.textContent='Чистый эффект за обычный месяц '+money(net)+' · За три месяца с внедрением '+money(3*net-initial)+recovery;
+        }else cash.textContent='Для оценки денег нужны три стоимостных показателя.';
+      };
+      for(const field of inputs)field.addEventListener('input',update);
+    }
+    function automationIndex(){
+      const {scope,groups,first}=plan;
+      const counts=scope.counts;
+      const summary=amountCell('Вознаграждение персонала',scope.totals.payroll,scope.payrollNote)+
+        amountCell('Сервисы и подрядчики',scope.totals.services,counts.services+' строк')+
+        amountCell('Реклама с подрядчиками',scope.totals.advertising,counts.advertising+' строк');
+      const lists=phases.slice(1).map((phase,i)=>{
+        const matches=groups.filter(g=>g.phase===i+1);
+        return '<section class="er-group er-wave"><h3>'+escape(phase)+'</h3><p class="er-note">'+escape(phasesText[i+1])+'</p>'+
+          matches.map(g=>'<a class="er-ranking" href="'+url(m,'auto-'+g.id)+'"><span class="er-rank" aria-label="Приоритет '+g.rank+'">'+g.rank+'</span><div><strong>'+escape(g.title)+'</strong><span>'+escape(g.effort)+'</span></div><small>'+escape(g.kind)+'</small><b aria-hidden="true">→</b></a>').join('')+'</section>';
+      }).join('');
+      return '<article class="er-detail"><h3 class="er-title">План автоматизации расходов</h3>'+
+        '<p class="er-action">Разобраны '+scope.count+' строк на <strong>'+money(scope.total)+'</strong>. Из расходов выделены операции, которые можно упростить кодом, правилами или ИИ. Сумма строки показывает масштаб процесса. Денежный эффект нужно подтвердить изменением платежей.</p>'+
+        '<div class="er-values">'+summary+'</div><p class="er-note">Ещё '+money(scope.payrollCharges)+' в ФОТ бюджета помечены как налоги по договорам. Они остаются в ФОТ, а в сумму анализируемых операций входят только вознаграждения. Налоги бизнеса исключены из этой оценки.</p>'+
+        '<div class="er-first"><strong>'+escape(first.title)+'</strong><p>'+escape(first.why)+' Подтверждённая экономия по журналу на '+date(review.asOf)+' — '+money(review.confirmed)+'.</p>'+
+        '<div class="er-small-links">'+linkTo('auto-'+first.id,'Открыть первый пилот →')+linkTo('auto-'+first.payrollPilot,'Первый пилот по ФОТ →')+'</div></div>'+
+        '<details class="er-disclosure"><summary>Как устроен рейтинг и как признать экономию</summary><dl class="er-facts">'+
+        criterion('Порядок','В начале — простые, обратимые проверки с доступными данными и ближайшим решением. Затем идут процессы одного отдела, после них — стыки систем и участки с высокой ценой ошибки. Договорные и физические обязательства проверяются отдельно. Ранг и трудоёмкость — экспертная оценка первого пилота.')+
+        criterion('Привязка','Каждая расходная строка отнесена к одному основному процессу. Для сотрудников это гипотеза по роли и функции. Человек может участвовать в нескольких процессах. Распределение времени уточняет руководитель по замеру.')+
+        criterion('Стоимость пилота','Трудозатраты включают подготовку выгрузки, настройку, испытание и ручную приёмку. Для первых проверок достаточно имеющихся инструментов. Перед подключением платного API или покупкой лицензии владелец добавляет их цену к расчёту. Сроки отсчитываются после получения данных.')+
+        criterion('Сверка источников','Суммы и статьи взяты из декабрьского плана BI. Регламенты Академии и материалы пилотов показывают, что стоит переиспользовать. Работу интеграции, качество, права доступа и текущую нагрузку проверяют на выбранной выборке.')+
+        criterion('Замер','До старта зафиксировать объём, качество и ручное время. Для ежедневной рутины взять пять рабочих дней. На пилоте считать подготовку, проверку человеком и переделки. Часы за месяц равны числу операций, умноженному на разницу минут и делённому на 60.')+
+        criterion('Финансовое решение','От различия сопоставимых выплат до и после вычесть расходы на внедрение, поддержку, проверку и утраченную маржу. Зафиксировать дату, основание, новый объём и первый изменившийся счёт. Для ФОТ нужны изменения оплачиваемых часов, смен, договора либо отдельная запись о предотвращённом найме. Неиспользованный лимит учитывать отдельно.')+
+        criterion('Когда остановиться','Владелец сравнивает результат с критериями карточки. Если качество падает или проверка съедает выигрыш, оставить ручной маршрут. Перед разработкой масштабной версии согласовать расчёт за 90 дней.')+
+        '</dl></details></article>'+lists+measurement();
+    }
+    function processView(g){
+      const rows=processRows(g);
+      const base=rows.reduce((s,[id])=>s+Math.round(index.get(id).node.amount*100),0)/100;
+      const sourceLinks=g.sources.map(key=>{
+        const s=plan.sources[key];
+        if(!s)return '';
+        try{const u=new URL(s[1]);if(u.protocol!=='https:'||!['bx.praktiki.pro','hr.academy-management.ru','www.finops.org','developers.google.com','docs.n8n.io'].includes(u.hostname))return '';}catch{return '';}
+        return '<a href="'+escape(s[1])+'" target="_blank" rel="noopener noreferrer">'+escape(s[0])+' ↗</a>';
+      }).join('');
+      const items=rows.map(([id,r])=>{
+        const {node,parent}=index.get(id);
+        return '<a class="er-process-row" href="'+url(m,id)+'"><div><strong>'+escape(rowName(node,parent))+'</strong><small>'+escape(node.dept)+' · '+escape(node.code||('BI-'+String(node.row).padStart(3,'0')))+'</small>'+
+          '<span>'+escape(r.automation.task)+'</span></div><strong>'+money(node.amount)+'</strong><b aria-hidden="true">→</b></a>';
+      }).join('');
+      return '<article class="er-detail">'+linkTo('automation','← Все процессы по приоритету')+'<p class="er-context">Приоритет '+g.rank+' из '+plan.groups.length+' · '+escape(phases[g.phase])+'</p>'+
+        '<h3 class="er-title">'+escape(g.title)+'</h3><p class="er-action">'+escape(g.exercise)+'</p>'+
+        '<div class="er-first"><strong>Как это меняет расход</strong><p>'+escape(g.cash)+'</p></div>'+
+        '<dl class="er-facts">'+criterion('Насколько поддаётся автоматизации',g.feasibility)+criterion('Что уже есть',g.reuse)+criterion('Кто проверяет',g.owner)+criterion('Трудоёмкость и срок первого пилота',g.effort)+
+        criterion('Как проверить результат',g.test)+criterion('Риск и возврат к ручной работе',g.limit)+'</dl>'+
+        '<h4>Строки декабрьского бюджета</h4>'+(rows.length?'<p class="er-note">'+(report.personalDetailVisible?'План связанных строк':'План доступных строк без персонального ФОТ')+' — '+money(base)+'.</p>':'')+
+        (!report.personalDetailVisible?'<p class="er-note">Именные строки ФОТ и их распределение видит собственник.</p>':'')+
+        items+(sourceLinks?'<h4>Основания и действующие инструменты</h4><div class="er-small-links">'+sourceLinks+'</div>':'')+
+        '</article>'+measurement();
     }
     function method(){
       return '<article class="er-detail"><h3 class="er-title">Как принимается решение по расходу</h3>'+
@@ -185,11 +276,14 @@
       if(key==='decisions'||key.startsWith('block-'))body=decisionList(key);
       else if(key==='method')body=method();
       else if(key==='register')body=registry();
+      else if(key==='automation'&&plan)body=automationIndex();
+      else if(key.startsWith('auto-')&&plan){const g=groupFor(key.slice(5));body=g?processView(g):missing();}
       else if(key.startsWith('case-')){const c=cases.find(x=>x.id===key.slice(5));body=c?caseView(c):missing();}
       else if(Object.hasOwn(review.rows,key)&&index.has(key))body=rowView(key);
       else body=missing();
       container.innerHTML='<div class="er-top">'+linkTo('','← Расходы за месяц')+'<span>Рекомендации ИИ · '+date(review.asOf)+'</span></div>'+navigation(key)+body;
       if(key.startsWith('case-'))bindCopy(container,cases.find(c=>c.id===key.slice(5)));
+      if(plan&&(key==='automation'||key.startsWith('auto-')))bindMeasurement(container);
       if(key==='register'){
         for(const select of container.querySelectorAll('[data-er-filter]'))select.addEventListener('change',()=>updateFilters(container));
         updateFilters(container);

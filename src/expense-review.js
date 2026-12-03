@@ -28,7 +28,21 @@ function readExpenseReview(dir, month, budget, visibleExpense, role) {
     const charges = c.id === 'payroll-charges' ? visibleExpense.children.find(n => n.id === 'payroll')?.breakdown?.[3] : null;
     return {...c, refs, base: refs.length === c.refs.length ? c.base : (charges ?? null)};
   });
-  return {state: 'ready', asOf: review.asOf, totalRows: review.totalRows, confirmed: review.confirmed, cases, rows};
+  const result = {state: 'ready', asOf: review.asOf, totalRows: review.totalRows, confirmed: review.confirmed, cases, rows};
+  const plan=review.automationPlan;
+  if (Array.isArray(plan?.groups) && plan.scope?.totals && plan.scope?.counts && plan.first && plan.sources) {
+    // Only role-neutral narrative and company-level figures are shared. Personnel
+    // activities stay on the already filtered rows. No per-process payroll subtotals.
+    const {scope, groups, sources, first} = plan;
+    const groupFields = ['id','title','phase','owner','exercise','reuse','effort','test','limit','cash','kind','sources','rank','feasibility'];
+    result.automationPlan = {
+      scope: {total:scope.total, count:scope.count, totals:scope.totals, counts:scope.counts, payrollCharges:scope.payrollCharges, payrollNote:scope.payrollNote},
+      first: {id:first.id, title:first.title, why:first.why, payrollPilot:first.payrollPilot},
+      groups: groups.map(group => Object.fromEntries(groupFields.map(key => [key, group[key]]))),
+      sources
+    };
+  }
+  return result;
 }
 
 module.exports = {readExpenseReview};
