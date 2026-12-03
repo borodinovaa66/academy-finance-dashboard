@@ -6,6 +6,8 @@ test.before(async()=>{
  dir=fs.mkdtempSync(path.join(os.tmpdir(),'finance-cabinet-test-'));
  fs.mkdirSync(path.join(dir,'private'));
  fs.writeFileSync(path.join(dir,'private','cabinet.html'),'<h1>PROTECTED_FINANCIAL_SENTINEL</h1>');
+ fs.writeFileSync(path.join(dir,'private','expenses-2026-12-owner.html'),'<h1>PERSONAL_DECEMBER_TEST</h1>');
+ fs.writeFileSync(path.join(dir,'private','expenses-2026-12-shared.html'),'<h1>SHARED_DECEMBER_TEST</h1>');
  fs.writeFileSync(path.join(dir,'private','budget-explorer.json'),JSON.stringify({schemaVersion:1,months:{'2026-11':{asOf:'2026-11-16',status:'draft',income:{id:'income',name:'Income',amount:100},expense:{id:'expense',name:'Expenses',amount:50,children:[{id:'pay',name:'Payroll',amount:50,personalDetail:true,children:[{id:'person',name:'PRIVATE_BUDGET_SENTINEL',amount:50}]}]}}}}));
  fs.writeFileSync(path.join(dir,'private','cash-plan.json'),JSON.stringify({schemaVersion:1,months:{'2026-11':{status:'draft',income:{kind:'cash_receipts_target',total:10,rows:[{name:'FICTIONAL_BUDGET_SENTINEL',kind:'new_sales',amount:10}]},expense:{total:5,blocks:[{name:'Test',amount:5}]}}}}));
  const port=22000+Math.floor(Math.random()*5000);base=`http://127.0.0.1:${port}`;
@@ -41,4 +43,26 @@ test('budget API is protected and individual payroll is owner-only',async()=>{
  const a=await fetch(base+'/api/cabinet/budget?month=2026-11',{headers:{Cookie:accountant}});
  assert.equal(a.status,200);assert.doesNotMatch(await a.text(),/PRIVATE_BUDGET_SENTINEL/);
  const admin=await login('admin');assert.equal((await fetch(base+'/api/cabinet/budget?month=2026-11',{headers:{Cookie:admin}})).status,403);
+});
+
+test('December expense links resume after sign-in and return the correct private view', async () => {
+  const route = '/cabinet/expenses/2026-12';
+  const anonymous = await fetch(base + route, {redirect:'manual'});
+  assert.equal(anonymous.status, 302);
+  assert.equal(anonymous.headers.get('location'), '/?view=expenses-2026-12');
+  const admin = await login('admin');
+  assert.equal((await fetch(base + route, {headers:{Cookie:admin}})).status, 403);
+  const viewer = await fetch(base + '/api/users', {method:'POST',
+    headers:{Cookie:admin,'Content-Type':'application/json'},
+    body:JSON.stringify({name:'Test viewer',role:'viewer',login:'viewer',password:'viewer-change-me'})});
+  assert.equal(viewer.status, 201);
+  for (const role of ['owner','viewer','accountant']) {
+    const headers = {Cookie:await login(role)};
+    const landing = await fetch(base + '/?view=expenses-2026-12', {headers,redirect:'manual'});
+    assert.equal(landing.headers.get('location'),route);
+    const report = await fetch(base + route, {headers});
+    assert.equal(report.status,200);
+    assert.match(report.headers.get('cache-control'),/no-store/);
+    assert.equal(await report.text(),role === 'owner' ? '<h1>PERSONAL_DECEMBER_TEST</h1>' : '<h1>SHARED_DECEMBER_TEST</h1>');
+  }
 });

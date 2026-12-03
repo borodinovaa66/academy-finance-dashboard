@@ -36,6 +36,7 @@ const PORT = Number(process.env.PORT || 3020);
 const SESSION_SECRET = process.env.SESSION_SECRET || "local-dev-secret-change-in-production";
 const PUBLIC_DIR = path.join(__dirname, "public");
 const PRIVATE_DIR = process.env.FINANCE_PRIVATE_DIR || path.join(__dirname, 'private');
+const DECEMBER_EXPENSES = '/cabinet/expenses/2026-12';
 const db = openDatabase();
 
 function reportMonth() {
@@ -310,16 +311,25 @@ function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   try {
-    if (url.pathname === '/cabinet' && req.method === 'GET') {
+    const expenses = url.pathname === DECEMBER_EXPENSES;
+    if ((url.pathname === '/cabinet' || expenses) && req.method === 'GET') {
       const user = getCurrentUser(req);
-      if (!user) {res.writeHead(302, {Location:'/', 'Cache-Control':'no-store'});res.end();return;}
+      if (!user) {
+        res.writeHead(302, {Location: expenses ? '/?view=expenses-2026-12' : '/', 'Cache-Control':'no-store'});
+        res.end();
+        return;
+      }
       requireRole(user, ['owner', 'accountant', 'viewer']);
-      const content = fs.readFileSync(path.join(PRIVATE_DIR, 'cabinet.html'));
+      const file = expenses
+        ? (user.role === 'owner' ? 'expenses-2026-12-owner.html' : 'expenses-2026-12-shared.html')
+        : 'cabinet.html';
+      const content = fs.readFileSync(path.join(PRIVATE_DIR, file), 'utf8');
       res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','X-Frame-Options':'SAMEORIGIN','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin',
         'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"});
-      res.end(injectBudgetAssets(content.toString('utf8')));
+      res.end(expenses ? content : injectBudgetAssets(content));
     } else if (url.pathname === '/' && !url.searchParams.has('legacy') && ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role)) {
-      res.writeHead(302, {Location:'/cabinet', 'Cache-Control':'no-store'});res.end();
+      const destination = url.searchParams.get('view') === 'expenses-2026-12' ? DECEMBER_EXPENSES : '/cabinet';
+      res.writeHead(302, {Location:destination, 'Cache-Control':'no-store'});res.end();
     } else if (url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url);
     } else {

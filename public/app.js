@@ -669,6 +669,10 @@ async function init() {
     return;
   }
   state.user = me.user;
+  if (new URLSearchParams(location.search).get('view') === 'expenses-2026-12') {
+    window.location.replace('/cabinet/expenses/2026-12' + window.location.hash);
+    return;
+  }
   if (['owner', 'accountant', 'viewer'].includes(me.user.role) && new URLSearchParams(location.search).get('legacy') !== '1') {
     window.location.replace('/cabinet' + (window.location.hash === '#daily' ? '#daily' : ''));
     return;

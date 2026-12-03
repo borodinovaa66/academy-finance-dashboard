@@ -12,6 +12,11 @@
   const tab = document.createElement('button');
   tab.type = 'button'; tab.className = 'fc-tab'; tab.id = 'fc-tab-budget'; tab.textContent = 'Бюджет'; tab.setAttribute('aria-selected','false');
   q('nav').append(tab);
+  const expenses = document.createElement('a');
+  expenses.className = 'fc-tab';
+  expenses.href = '/cabinet/expenses/2026-12';
+  expenses.textContent = 'Расходы декабря';
+  q('nav').append(expenses);
   const section = document.createElement('section');
   section.id = 'fc-budget'; section.hidden = true; section.setAttribute('aria-labelledby','fc-tab-budget');
   section.innerHTML = `
