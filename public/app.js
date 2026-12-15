@@ -674,6 +674,11 @@ async function init() {
     return;
   }
   state.user = me.user;
+  if (['owner','accountant','viewer'].includes(me.user.role) && new URLSearchParams(location.search).get('view') === 'pnl') {
+    const month=new URLSearchParams(location.search).get('month');
+    window.location.replace('/cabinet/pnl/'+(/^20\d{2}-(0[1-9]|1[0-2])$/.test(month||'')?month:reportDateIso().slice(0,7)));
+    return;
+  }
   if (new URLSearchParams(location.search).get('legacy') === '1' && me.user.role !== 'admin') {
     document.title = 'Ежедневный план-факт · Финансовый кабинет';
     byId('pageTitle').textContent = 'Ежедневный план-факт';

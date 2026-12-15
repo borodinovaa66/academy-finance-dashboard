@@ -26,7 +26,7 @@ function injectFinanceNavigation(html) {
     links.map(([href, label]) => `<a href="${href}">${label}</a>`).join('') + '</nav>';
   html = html.replace('</head>', '<link rel="stylesheet" href="/finance-navigation.css?v=20261203-unified"></head>')
     .replace(/<body(?:\s[^>]*)?>/, match => match + nav)
-    .replace('</body>', '<script src="/cabinet-monthly.js?v=20261203-unified"></script><script src="/finance-navigation.js?v=20261203-unified"></script></body>');
+    .replace('</body>', '<script src="/cabinet-monthly.js?v=20261203-unified"></script><script src="/finance-navigation.js?v=20261215-pnl"></script></body>');
   return html;
 }
 

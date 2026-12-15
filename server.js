@@ -5,6 +5,7 @@ const { readDailyReport } = require('./src/daily');
 const { readBudget, injectBudgetAssets } = require('./src/budget');
 const { injectFinanceNavigation } = require('./src/navigation');
 const { monthlyReport } = require('./src/monthly');
+const { pnlReport } = require('./src/pnl');
 const {
   SESSION_TTL_MS,
   clearSessionCookie,
@@ -198,6 +199,11 @@ async function handleApi(req, res, url) {
 
   const user = requireAuth(req);
 
+  if(req.method==='GET' && url.pathname==='/api/cabinet/pnl'){
+    requireRole(user,['owner','accountant','viewer']);
+    return sendJson(res,200,pnlReport(PRIVATE_DIR,url.searchParams.get('month')||reportMonth()),{'Cache-Control':'no-store, private'});
+  }
+
   if(req.method==='GET'&&url.pathname==='/api/cabinet/monthly'){
     requireRole(user,['owner','accountant','viewer']);
     return sendJson(res,200,monthlyReport(db,PRIVATE_DIR,url.searchParams.get('month')||reportMonth()),{'Cache-Control':'no-store, private'});
@@ -322,15 +328,17 @@ const server = http.createServer(async (req, res) => {
   try {
     const expenseRoute=/^\/cabinet\/expenses\/(20\d{2}-(?:0[1-9]|1[0-2]))$/.exec(url.pathname);
     const expenses = !!expenseRoute;
+    const pnlRoute=/^\/cabinet\/pnl\/(20\d{2}-(?:0[1-9]|1[0-2]))$/.exec(url.pathname);
+    const pnl=!!pnlRoute;
     const reviewKey = url.searchParams.get('review') || '';
     const reviewQuery = /^[a-z][a-z0-9-]{0,40}$/.test(reviewKey) ? '&review='+reviewKey : '';
     const requestedMonth = url.searchParams.get('month');
     const validMonth = /^20\d{2}-(0[1-9]|1[0-2])$/.test(requestedMonth || '');
-    if ((url.pathname === '/cabinet' || expenses) && req.method === 'GET') {
+    if ((url.pathname === '/cabinet' || expenses || pnl) && req.method === 'GET') {
       const user = getCurrentUser(req);
       if (!user) {
         const month = expenses ? expenseRoute[1] : requestedMonth;
-        const next = expenses || (reviewQuery && validMonth) ? '/?month='+month+'&view=expenses'+reviewQuery : '/';
+        const next = pnl ? '/?month='+pnlRoute[1]+'&view=pnl' : expenses || (reviewQuery && validMonth) ? '/?month='+month+'&view=expenses'+reviewQuery : '/';
         res.writeHead(302, {Location: next, 'Cache-Control':'no-store'});
         res.end();
         return;
@@ -341,18 +349,19 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       requireRole(user, ['owner', 'accountant', 'viewer']);
+      if(pnl && (pnlRoute[1]<'2026-01'||pnlRoute[1]>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(new Date())))throw Object.assign(new Error('Период вне доступного диапазона'),{statusCode:400});
       if(expenses){res.writeHead(302,{Location:'/cabinet?month='+expenseRoute[1]+reviewQuery+'#expenses','Cache-Control':'no-store'});res.end();return;}
       const file = expenses
         ? (user.role === 'owner' ? 'expenses-2026-12-owner.html' : 'expenses-2026-12-shared.html')
         : 'cabinet.html';
-      const content = fs.readFileSync(path.join(PRIVATE_DIR, file), 'utf8');
+      const content = fs.readFileSync(pnl ? path.join(PUBLIC_DIR,'pnl-report.html') : path.join(PRIVATE_DIR, file), 'utf8');
       res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','X-Frame-Options':'SAMEORIGIN','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin',
         'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"});
-      res.end(injectFinanceNavigation(expenses ? content : injectBudgetAssets(content)));
+      res.end(injectFinanceNavigation(pnl || expenses ? content : injectBudgetAssets(content)));
     } else if (url.pathname === '/' && ['owner','accountant','viewer'].includes(getCurrentUser(req)?.role) && !(url.searchParams.get('edit')==='1'&&getCurrentUser(req)?.role==='accountant')) {
       const month=url.searchParams.get('month'),period=/^20\d{2}-(0[1-9]|1[0-2])$/.test(month||'')?'?month='+month:'';
       const view=url.searchParams.get('view');
-      const destination = view==='expenses-2026-12' ? '/cabinet?month=2026-12'+reviewQuery+'#expenses' : view==='expenses'?'/cabinet'+(period||'?month='+reportMonth())+reviewQuery+'#expenses':'/cabinet'+period+'#daily';
+      const destination = view==='pnl' ? '/cabinet/pnl/'+(period?month:reportMonth()) : view==='expenses-2026-12' ? '/cabinet?month=2026-12'+reviewQuery+'#expenses' : view==='expenses'?'/cabinet'+(period||'?month='+reportMonth())+reviewQuery+'#expenses':'/cabinet'+period+'#daily';
       res.writeHead(302, {Location:destination, 'Cache-Control':'no-store'});res.end();
     } else if (url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url);

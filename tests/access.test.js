@@ -106,3 +106,16 @@ test('old daily and dated expense links open the unified report with their month
  assert.equal((await fetch(base+'/api/cabinet/monthly?month=2026-01',{headers:{Cookie:await login('admin')}})).status,403);
  assert.equal((await fetch(base+'/api/cabinet/monthly?month=bad',{headers})).status,400);
 });
+
+test('monthly P&L deep links retain month through sign-in and enforce financial roles',async()=>{
+ const route='/cabinet/pnl/2026-11';
+ const anon=await fetch(base+route,{redirect:'manual'});assert.equal(anon.status,302);assert.equal(anon.headers.get('location'),'/?month=2026-11&view=pnl');
+ assert.equal((await fetch(base+'/api/cabinet/pnl?month=2026-11')).status,401);
+ for(const role of ['owner','accountant','viewer']){
+  const headers={Cookie:await login(role)},page=await fetch(base+route,{headers});assert.equal(page.status,200);assert.match(page.headers.get('cache-control'),/private/);assert.match(await page.text(),/finance-pnl-report/);
+  const api=await fetch(base+'/api/cabinet/pnl?month=2026-11',{headers});assert.equal(api.status,200);assert.equal((await api.json()).month,'2026-11');
+  assert.equal((await fetch(base+'/?month=2026-11&view=pnl',{headers,redirect:'manual'})).headers.get('location'),route);
+  assert.equal((await fetch(base+'/api/cabinet/pnl?month=2026-99',{headers})).status,400);
+ }
+ const headers={Cookie:await login('admin')};assert.equal((await fetch(base+route,{headers})).status,403);assert.equal((await fetch(base+'/api/cabinet/pnl?month=2026-11',{headers})).status,403);
+});
