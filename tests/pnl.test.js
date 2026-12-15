@@ -19,6 +19,9 @@ test('changed revenue invalidates the old expense/profit model rather than mixin
 test('inconsistent costs withhold model and never return a falsely reconciled profit',t=>{
  const {dir,model,save}=fixture(t);model.expenses[0].amount=999;save();const r=pnlReport(dir,'2026-11','2026-12');assert.equal(r.selected.status,'invalid_model');assert.equal(r.selected.metrics.operatingExpense,null);assert.equal(r.selected.metrics.netProfitReduced,null);
 });
+test('different cutoff revisions suppress month growth instead of hiding a duplicate service',t=>{
+ const {dir,model,revenues,save}=fixture(t);const models=JSON.parse(fs.readFileSync(path.join(dir,'pnl-months.json')));models.months['2026-10']={...model,revenueGross:1050,vat:50,revenueNet:1000,operatingProfit:0,netProfitBase:-50,netProfitReduced:0,comparisonGroup:'revision-new'};models.months['2026-11'].comparisonGroup='revision-old';fs.writeFileSync(path.join(dir,'pnl-months.json'),JSON.stringify(models));const out=pnlReport(dir,'2026-11','2026-12');assert.equal(out.comparisons.previous.netProfitBase,null);assert.equal(out.comparisons.previous.revenueGross,null);assert.match(out.comparisonWarnings.previous,/версия/);
+});
 test('zero/negative comparison baselines preserve money change without misleading growth percentage',()=>{
  assert.deepEqual(compare(10,0),{delta:10,percent:null});assert.deepEqual(compare(10,-5),{delta:15,percent:null});assert.equal(compare(null,20),null);assert.deepEqual(compare(0,10),{delta:-10,percent:-100});
 });
