@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {readMonthlyFile}=require('./monthly-data');
 const {validateMonth}=require('./daily');
 const {readHistory,attachHistory}=require('./pnl-history');
+const {readAccrualCheck}=require('./pnl-accrual-check');
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const round=v=>Math.round((v+Number.EPSILON)*100)/100;
 const money=v=>finite(v)?round(v):null;
@@ -44,7 +45,7 @@ function pnlReport(dir,month,currentMonth=new Intl.DateTimeFormat('sv-SE',{timeZ
  const historicalCompare=other=>Object.fromEntries(['income','operatingExpense','totalExpense','result','margin'].map(k=>[k,selected.reported&&other.reported&&selected.reported.methodKey===other.reported.methodKey?compare(selected.reported[k],other.reported[k]):null]));
  const basisKey=s=>s.reported?.methodKey||(['preliminary','closed'].includes(s.status)?s.comparisonGroup:null);
  const months=[];for(let m='2026-01';m<=currentMonth;m=shiftMonth(m,1))months.push(get(m));
- return {month,selected,previous:month>'2026-01'?{month:prior.month,url:prior.url}:null,next:month<currentMonth?{month:shiftMonth(month,1),url:'/cabinet/pnl/'+shiftMonth(month,1)}:null,
+ return {month,selected,accrualCheck:readAccrualCheck(dir,month),previous:month>'2026-01'?{month:prior.month,url:prior.url}:null,next:month<currentMonth?{month:shiftMonth(month,1),url:'/cabinet/pnl/'+shiftMonth(month,1)}:null,
   history:months.filter(x=>x.month.slice(0,4)===month.slice(0,4)),availableMonths:months.map(x=>({month:x.month,url:x.url,status:x.status})),
   comparisons:{previous:comparisons(selected,prior),yearAgo:comparisons(selected,yearAgo),plan:{revenueGross:compare(selected.metrics.revenueGross,selected.planRevenueGross)},reported:{previous:historicalCompare(prior),yearAgo:historicalCompare(yearAgo)}},
   comparisonWarnings:{previous:basisKey(selected)&&basisKey(prior)&&basisKey(selected)!==basisKey(prior)?'Методика или версия межмесячной сверки изменилась. Темп роста прибыли не рассчитан; годовой итог не подтверждён.':null},
